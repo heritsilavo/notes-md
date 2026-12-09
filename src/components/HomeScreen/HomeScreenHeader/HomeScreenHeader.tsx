@@ -2,6 +2,7 @@ import React from "react"
 import { View, TouchableWithoutFeedback, TextInput, StyleSheet, TouchableOpacity } from "react-native"
 import MagnifyingGlassIcon from '../../../../icons/Iconsax/Linear/searchnormal1.svg';
 import NotificationIcon from '../../../../icons/Iconsax/Linear/notification.svg';
+import RoadmapIcon from '../../../../icons/Iconsax/Linear/roadmap.svg';
 import MenuMeatBallsIcon from '../../../../icons/menu-meatballs-2.svg';
 import { useRef } from "react";
 import { Menu } from 'react-native-paper';
@@ -10,6 +11,7 @@ import { useRefreshWaitingList } from "../HomeScreen";
 import { useNavigation } from "@react-navigation/native";
 import { EnumRouteNames } from "../../../types/enum-route-names";
 import { useConnectionState } from "../../../../App";
+import { WatermelonRoadmapService } from "../../../services/watermelon-roadmap-service";
 
 type HomeScreenHeaderProps = {
     navigation: any;
@@ -44,6 +46,28 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
         closeMenu()
     }
 
+    const handleClickRoadmap = async () => {
+        try {
+            const roadmaps = await WatermelonRoadmapService.getAll();
+            
+            if (roadmaps.length === 0) {
+                // Case 3: No roadmap - navigate directly to create
+                navigation.navigate(EnumRouteNames.ROADMAP_CREATE);
+            } else if (roadmaps.length === 1) {
+                // Case 1: Only one roadmap - open it directly
+                navigation.navigate(EnumRouteNames.ROADMAP_DETAIL, {
+                    roadmapId: roadmaps[0].id,
+                    roadmap: roadmaps[0]
+                });
+            } else {
+                // Case 2: Multiple roadmaps - show list
+                navigation.navigate(EnumRouteNames.ROADMAP_LIST);
+            }
+        } catch (error) {
+            console.error('Error navigating to roadmap:', error);
+        }
+    }
+
     return <View style={styles.header}>
         <View style={styles.searchContainer}>
             <TouchableWithoutFeedback onPress={() => { searchInputRef.current?.focus() }}>
@@ -59,6 +83,9 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
             ></TextInput>
         </View>
         <View style={styles.headerButtonsContainer}>
+            <TouchableOpacity onPress={handleClickRoadmap}>
+                <RoadmapIcon width={24} height={24} color={ThemeColor.primary} />
+            </TouchableOpacity>
             <TouchableOpacity>
                 <NotificationIcon width={24} height={24} />
             </TouchableOpacity>
