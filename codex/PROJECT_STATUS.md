@@ -1,12 +1,14 @@
 # État au 13 décembre 2026
 
+La migration v5 vers v6 a été vérifiée avec WatermelonDB sur l’émulateur Android dans l’installation isolée `com.notemd.uat`. La base v5 contenait une note avec identifiants local et distant distincts et une opération en attente. Après lancement, redémarrage et lecture de SQLite avec son journal WAL, la base était en v6, son intégrité était correcte et les deux enregistrements étaient conservés. Sur cette même installation, un cycle de dépendances a été refusé, une étape dépendante a été bloquée avant son prérequis, puis la suppression de ce prérequis a nettoyé la référence et permis le démarrage de l’étape. L’état a persisté après redémarrage. Voir [la session 009](sessions/009-android-migration-dependencies.md).
+
 Les roadmaps permettent la modification et la suppression des étapes. Les prérequis sont enregistrés dans `dependencies`, validés contre les cycles et vérifiés avant de commencer une étape. Les anciennes étapes sans graphe conservent leur ordre implicite. Les branches et jonctions sont tracées entre les cartes mesurées. Les fenêtres Roadmap de saisie et de confirmation sont personnalisées. Les huit tests Roadmap passent. Un APK devDebug a été installé sur émulateur avec réutilisation des bibliothèques natives. Une roadmap temporaire a confirmé la jonction et le blocage du démarrage avant achèvement des prérequis, puis a été supprimée.
 
 L’APK devDebug de la refonte précédente a été installé et parcouru sur émulateur selon la passation de décembre. Le build réutilisait les bibliothèques natives déjà compilées. Le compte rendu 006 décrit un état antérieur à cette installation.
 
 Étape 1.4 — [APK devDebug assemblé et signé](sessions/006-build-android.md) avec réutilisation des bibliothèques natives. Recompilation C++ et validation sur appareil encore ouvertes.
 
-Mise à jour — [Migration v5 vers v6](sessions/003-migration-v6.md) enregistrée et vérifiée sur SQLite temporaire. Validation Android restante. Cinq erreurs TypeScript préexistantes dans remote-notes-services.ts.
+Mise à jour — [Migration v5 vers v6](sessions/003-migration-v6.md) enregistrée et vérifiée sur SQLite temporaire, puis sur Android. Cinq erreurs TypeScript préexistantes dans remote-notes-services.ts.
 
 Audit de `feature/roadmap` au commit `3c965beb613e4f7461225e8b129c4dc70b233470`. Au départ, seul `AGENT.md` était non suivi. Aucun écart indexé ou suivi.
 

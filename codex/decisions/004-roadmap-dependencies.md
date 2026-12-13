@@ -4,4 +4,4 @@ La colonne `dependencies` du schéma v6 est utilisée sans changement de schéma
 
 Les nouveaux prérequis sont validés dans le writer WatermelonDB contre les identifiants de la même roadmap et les cycles. Le statut d’une étape ne peut passer de « À faire » à « En cours » que si tous ses prérequis sont terminés. La suppression d’une étape retire ses références explicites dans le même batch.
 
-Le détail répartit les étapes par niveau et indique les prérequis. Le tracé des voies et des jonctions reste une évolution visuelle distincte.
+Le détail répartit les étapes par niveau, indique les prérequis et trace les voies et les jonctions entre les cartes mesurées.
