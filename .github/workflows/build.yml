@@ -85,10 +85,28 @@ jobs:
       env:
         ENVFILE: .env.uat
 
+    - name: Prepare production signing
+      env:
+        NOTEMD_RELEASE_KEYSTORE_BASE64: ${{ secrets.NOTEMD_RELEASE_KEYSTORE_BASE64 }}
+        NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
+        NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
+        NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
+      run: |
+        test -n "$NOTEMD_RELEASE_KEYSTORE_BASE64"
+        test -n "$NOTEMD_RELEASE_STORE_PASSWORD"
+        test -n "$NOTEMD_RELEASE_KEY_ALIAS"
+        test -n "$NOTEMD_RELEASE_KEY_PASSWORD"
+        printf '%s' "$NOTEMD_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/notemd-prod.keystore"
+        test -s "$RUNNER_TEMP/notemd-prod.keystore"
+        echo "NOTEMD_RELEASE_STORE_FILE=$RUNNER_TEMP/notemd-prod.keystore" >> "$GITHUB_ENV"
+
     - name: Build Prod Release APK (draft)
       run: yarn android:prod-release-apk
       env:
         ENVFILE: .env.prod
+        NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
+        NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
+        NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
 
     - name: Upload UAT APK as artifact
       uses: actions/upload-artifact@v4
