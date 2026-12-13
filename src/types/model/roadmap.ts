@@ -15,6 +15,7 @@ export interface RoadmapNodeDTO {
   description?: string;
   order: number;
   status: 'locked' | 'unlocked' | 'completed';
+  dependencies?: string[] | null;
   createdAt: string;
   updatedAt?: string;
 }

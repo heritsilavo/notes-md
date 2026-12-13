@@ -46,27 +46,7 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
         closeMenu()
     }
 
-    const handleClickRoadmap = async () => {
-        try {
-            const roadmaps = await WatermelonRoadmapService.getAll();
-            
-            if (roadmaps.length === 0) {
-                // Case 3: No roadmap - navigate directly to create
-                navigation.navigate(EnumRouteNames.ROADMAP_CREATE);
-            } else if (roadmaps.length === 1) {
-                // Case 1: Only one roadmap - open it directly
-                navigation.navigate(EnumRouteNames.ROADMAP_DETAIL, {
-                    roadmapId: roadmaps[0].id,
-                    roadmap: roadmaps[0]
-                });
-            } else {
-                // Case 2: Multiple roadmaps - show list
-                navigation.navigate(EnumRouteNames.ROADMAP_LIST);
-            }
-        } catch (error) {
-            console.error('Error navigating to roadmap:', error);
-        }
-    }
+    const handleClickRoadmap = () => navigation.navigate(EnumRouteNames.ROADMAP_LIST);
 
     return <View style={styles.header}>
         <View style={styles.searchContainer}>

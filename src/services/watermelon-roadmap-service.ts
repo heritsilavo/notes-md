@@ -1,3 +1,4 @@
+import RoadmapNodeModel from '../models/RoadmapNodeModel';
 import { database } from '../database/index';
 import RoadmapModel from '../models/RoadmapModel';
 import { RoadmapDTO } from '../types/model/roadmap';
@@ -25,18 +26,15 @@ export const WatermelonRoadmapService = {
      */
     async getById(id: string): Promise<RoadmapDTO | null> {
         const roadmapsCollection = database.get<RoadmapModel>('roadmaps');
-        try {
-            const roadmap = await roadmapsCollection.find(id);
-            return {
-                id: roadmap.id,
-                title: roadmap.title,
-                description: roadmap.description,
-                createdAt: roadmap.created_at.toISOString(),
-                updatedAt: roadmap.updated_at?.toISOString()
-            };
-        } catch (error) {
-            return null;
-        }
+        const [roadmap] = await roadmapsCollection.query(Q.where('id', id)).fetch();
+        if (!roadmap) return null;
+        return {
+            id: roadmap.id,
+            title: roadmap.title,
+            description: roadmap.description,
+            createdAt: roadmap.created_at.toISOString(),
+            updatedAt: roadmap.updated_at?.toISOString()
+        };
     },
 
     /**
@@ -49,7 +47,7 @@ export const WatermelonRoadmapService = {
         const newRoadmap = await database.write(async () => {
             return await roadmapsCollection.create(roadmap => {
                 roadmap.title = data.title;
-                roadmap.description = data.description || null;
+                roadmap.description = data.description ?? '';
                 roadmap.created_at = now;
                 roadmap.updated_at = now;
             });
@@ -93,10 +91,14 @@ export const WatermelonRoadmapService = {
      */
     async delete(id: string): Promise<void> {
         const roadmapsCollection = database.get<RoadmapModel>('roadmaps');
-        const roadmap = await roadmapsCollection.find(id);
-
         await database.write(async () => {
-            await roadmap.destroyPermanently();
+            const roadmap = await roadmapsCollection.find(id);
+            const steps = await database.get<RoadmapNodeModel>('roadmap_nodes')
+                .query(Q.where('roadmap_id', id)).fetch();
+            await database.batch(
+                ...steps.map(step => step.prepareDestroyPermanently()),
+                roadmap.prepareDestroyPermanently()
+            );
         });
     },
 

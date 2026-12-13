@@ -1,6 +1,5 @@
 import { EnumRouteNames } from "./enum-route-names";
 import { NoteDTO } from "./model/note";
-import { RoadmapDTO } from "./model/roadmap";
 
 export type RootStackParamList = {
   [EnumRouteNames.HOME]: {
@@ -18,9 +17,8 @@ export type RootStackParamList = {
     supabase_id: string;
   };
   [EnumRouteNames.ROADMAP_LIST]: undefined;
-  [EnumRouteNames.ROADMAP_CREATE]: undefined;
+  [EnumRouteNames.ROADMAP_CREATE]: { edit: { id: string; title: string; description?: string } } | undefined;
   [EnumRouteNames.ROADMAP_DETAIL]: {
     roadmapId: string;
-    roadmap: RoadmapDTO;
   };
 };

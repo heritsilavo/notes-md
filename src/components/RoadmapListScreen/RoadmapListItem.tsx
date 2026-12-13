@@ -1,86 +1,90 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
-import { RoadmapDTO } from '../../types/model/roadmap';
-import { ThemeColor } from '../../constants/colors';
+import {Text, View, TouchableOpacity, StyleSheet} from 'react-native';
+import {RoadmapDTO} from '../../types/model/roadmap';
+import {ui, ink, green, gold} from '../roadmapStyles';
 
-interface RoadmapListItemProps {
+interface Props {
   roadmap: RoadmapDTO;
-  progress: number; // 0 to 100
+  progress: number;
+  total: number;
+  done: number;
   onPress: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
 }
-
-export default function RoadmapListItem({ roadmap, progress, onPress }: RoadmapListItemProps) {
+export default function RoadmapListItem({
+  roadmap,
+  progress,
+  total,
+  done,
+  onPress,
+  onEdit,
+  onDelete,
+}: Props) {
+  const finished = progress === 100;
   return (
-    <TouchableOpacity style={styles.container} onPress={onPress} activeOpacity={0.7}>
-      <View style={styles.content}>
-        <Text style={styles.title} numberOfLines={1}>{roadmap.title}</Text>
-        {roadmap.description && (
-          <Text style={styles.description} numberOfLines={2}>{roadmap.description}</Text>
-        )}
-        
-        <View style={styles.progressContainer}>
-          <View style={styles.progressBarBackground}>
-            <View 
-              style={[
-                styles.progressBarFill,
-                { width: `${Math.min(progress, 100)}%` }
-              ]}
-            />
-          </View>
-          <Text style={styles.progressText}>{Math.round(progress)}%</Text>
+    <View style={ui.card}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityHint="Ouvrir le parcours"
+        onPress={onPress}>
+        <View style={ui.row}>
+          <Text style={styles.name}>{roadmap.title}</Text>
+          <Text style={styles.arrow}>›</Text>
         </View>
+        {!!roadmap.description && (
+          <Text numberOfLines={2} style={ui.text}>
+            {roadmap.description}
+          </Text>
+        )}
+        <View style={styles.stats}>
+          <Text style={ui.text}>
+            {total ? done + ' / ' + total + ' étapes' : 'Aucune étape'}
+          </Text>
+          <Text style={ui.action}>{Math.round(progress)} %</Text>
+        </View>
+        <View style={ui.track}>
+          <View
+            style={{
+              height: 7,
+              width: (progress + '%') as `${number}%`,
+              backgroundColor: finished ? green : gold,
+            }}
+          />
+        </View>
+      </TouchableOpacity>
+      <View style={styles.controls}>
+        <TouchableOpacity
+          accessibilityLabel={'Modifier ' + roadmap.title}
+          onPress={onEdit}>
+          <Text style={styles.edit}>Modifier</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityLabel={'Supprimer ' + roadmap.title}
+          onPress={onDelete}>
+          <Text style={styles.remove}>Supprimer</Text>
+        </TouchableOpacity>
       </View>
-    </TouchableOpacity>
+    </View>
   );
 }
-
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    padding: 16,
-    marginHorizontal: 16,
-    marginVertical: 8,
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
+  name: {...ui.heading, flex: 1},
+  arrow: {color: ink, fontSize: 28},
+  stats: {
+    ...ui.row,
+    justifyContent: 'space-between',
+    marginTop: 18,
+    marginBottom: 8,
   },
-  content: {
-    flex: 1,
+  controls: {
+    ...ui.row,
+    justifyContent: 'space-between',
+    marginTop: 15,
+    borderTopWidth: 1,
+    borderColor: '#EDF1F6',
+    marginBottom: -12,
   },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: ThemeColor.primary,
-    marginBottom: 4,
-  },
-  description: {
-    fontSize: 13,
-    color: '#7C7C7C',
-    marginBottom: 12,
-    lineHeight: 18,
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  progressBarBackground: {
-    flex: 1,
-    height: 6,
-    backgroundColor: '#E8E8E8',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: ThemeColor.secondary,
-    borderRadius: 3,
-  },
-  progressText: {
-    fontSize: 12,
-    color: ThemeColor.primary,
-    fontWeight: '500',
-    minWidth: 35,
-    textAlign: 'right',
-  },
+  edit: {...ui.action, fontSize: 14, paddingVertical: 14},
+  remove: {color: '#B52C40', fontWeight: '600', paddingVertical: 14},
 });

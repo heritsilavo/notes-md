@@ -11,5 +11,12 @@ export default class RoadmapNodeModel extends Model {
   @text('status') status!: 'locked' | 'unlocked' | 'completed'
   @date('created_at') created_at!: Date
   @date('updated_at') updated_at!: Date | null
-  @json('dependencies', (raw) => Array.isArray(raw) ? raw : (typeof raw === 'string' ? JSON.parse(raw) : [])) dependencies!: string[] | null
+  @json('dependencies', (raw) => {
+    try {
+      const value = typeof raw === 'string' ? JSON.parse(raw) : raw
+      return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : null
+    } catch {
+      return null
+    }
+  }) dependencies!: string[] | null
 }
