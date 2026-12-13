@@ -17,6 +17,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      actions: read
+      issues: write
     
     steps:
     - name: Checkout repository
@@ -106,6 +108,13 @@ jobs:
       run: yarn android:prod-release-apk
       env:
         ENVFILE: .env.prod
+        NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
+        NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
+        NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
+
+    - name: Preserve production upgrade signature
+      run: bash scripts/sign-prod-upgrade.sh android/app/build/outputs/apk/prod/release/app-prod-release.apk
+      env:
         NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
         NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
         NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
