@@ -4,6 +4,32 @@ import { NoteDTO } from '../types/model/note';
 import { Q } from '@nozbe/watermelondb';
 
 export const WatermelonNoteService = {
+  async getUnownedCount(): Promise<number> {
+    const notesCollection = database.get<NoteModel>('notes');
+    const notes = await notesCollection.query().fetch();
+    return notes.filter(note => note.user_id === '' || note.user_id === 'default-user-123').length;
+  },
+
+  async claimUnownedNotes(userId: string): Promise<number> {
+    const notesCollection = database.get<NoteModel>('notes');
+    const notes = await notesCollection.query().fetch();
+    const unownedNotes = notes.filter(note => note.user_id === '' || note.user_id === 'default-user-123');
+
+    await database.write(async () => {
+      for (const note of unownedNotes) {
+        await note.update(updated => {
+          updated.user_id = userId;
+          updated.supabase_id = '';
+          updated.synced = false;
+          updated.date_sync = null;
+          updated.status = 'created';
+        });
+      }
+    });
+
+    return unownedNotes.length;
+  },
+
   /**
    * Récupère toutes les notes
    */

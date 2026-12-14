@@ -6,4 +6,5 @@ export enum EnumRouteNames {
     ROADMAP_LIST = 'RoadmapList',
     ROADMAP_CREATE = 'RoadmapCreate',
     ROADMAP_DETAIL = 'RoadmapDetail',
+    AUTH = 'Auth',
 }

@@ -49,6 +49,10 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
     }
 
     const handleClickRoadmap = () => navigation.navigate(EnumRouteNames.ROADMAP_LIST);
+    const handleClickAuth = () => {
+        navigation.navigate(EnumRouteNames.AUTH);
+        closeMenu();
+    };
 
     return <View style={styles.header}>
         <View style={styles.searchContainer}>
@@ -83,6 +87,7 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
             >
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickRefresh} title="Verifier les actions en attentes" />
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickActionsEnAttentes} title="Liste des action en attents" />
+                <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickAuth} title={user ? "Compte connecté" : "Connexion / compte"} />
                 <Menu.Item disabled={!(user && connectionState?.isConnected && connectionState.isInternetReachable)} titleStyle={{color: ThemeColor.primary}} onPress={() => {
                     getAllNewOnlineNotesAndCreate();
                     closeMenu();

@@ -11,4 +11,13 @@
 - [x] Appliquer la migration RLS dans Supabase `dev` et vérifier manuellement.
 - [ ] Appliquer la même migration RLS dans Supabase `prod` et vérifier manuellement.
 
+## AUTH-02 — Connexion et association volontaire des notes locales
+
+- [x] Ajouter l’écran connexion/inscription accessible depuis l’application.
+- [x] Ajouter la déconnexion sans supprimer les données locales.
+- [x] Compter les notes locales sans propriétaire.
+- [x] Associer volontairement ces notes au compte courant.
+- [x] Marquer les notes associées comme nouvelles notes à synchroniser.
+- [ ] Valider manuellement les parcours sur Supabase `dev`.
+
 La branche feature/roadmap contient le flux des roadmaps. Sa validation en migration et sur appareil reste ouverte. L’état réel des travaux de développement hors dépôt local ne peut pas être déduit de l’audit.

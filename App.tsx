@@ -17,6 +17,7 @@ import RoadmapListScreen from './src/components/RoadmapListScreen/RoadmapListScr
 import RoadmapCreateScreen from './src/components/RoadmapCreateScreen/RoadmapCreateScreen';
 import RoadmapDetailScreen from './src/components/RoadmapDetailScreen/RoadmapDetailScreen';
 import { AuthProvider } from './src/contexts/AuthContext';
+import AuthScreen from './src/components/AuthScreen/AuthScreen';
 
 const Stack = createNativeStackNavigator();
 const ConnectionStateContext = createContext<NetInfoState | null>(null)
@@ -56,6 +57,7 @@ function App(): React.JSX.Element {
               <Stack.Screen name={EnumRouteNames.ROADMAP_LIST} component={RoadmapListScreen} />
               <Stack.Screen name={EnumRouteNames.ROADMAP_CREATE} component={RoadmapCreateScreen} />
               <Stack.Screen name={EnumRouteNames.ROADMAP_DETAIL} component={RoadmapDetailScreen} />
+              <Stack.Screen name={EnumRouteNames.AUTH} component={AuthScreen} />
             </Stack.Navigator>
             </NavigationContainer>
             <Toast />

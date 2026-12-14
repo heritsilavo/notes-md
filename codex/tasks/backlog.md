@@ -2,8 +2,8 @@
 
 ## Authentification et propriété des notes
 
-1. [En cours] Ajouter le socle de session Supabase, le mode local sans connexion et le filtrage propriétaire des accès distants (RLS appliqué en `dev`, à appliquer en `prod`).
-2. Ajouter l’écran connexion/inscription et l’action explicite d’association des anciennes notes locales.
+1. [Terminé dev] Ajouter le socle de session Supabase, le mode local sans connexion et le filtrage propriétaire des accès distants (RLS appliqué en `dev`, à appliquer en `prod`).
+2. [En cours dev] Ajouter l’écran connexion/inscription et l’action explicite d’association des anciennes notes locales.
 3. Ajouter le stockage sécurisé de session et le déverrouillage par empreinte digitale.
 4. Préparer puis appliquer la synchronisation distante des roadmaps avec propriété utilisateur.
 
