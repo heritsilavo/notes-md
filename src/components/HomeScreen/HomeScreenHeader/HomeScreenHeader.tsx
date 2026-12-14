@@ -12,6 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import { EnumRouteNames } from "../../../types/enum-route-names";
 import { useConnectionState } from "../../../../App";
 import { WatermelonRoadmapService } from "../../../services/watermelon-roadmap-service";
+import { useAuth } from "../../../contexts/AuthContext";
 
 type HomeScreenHeaderProps = {
     navigation: any;
@@ -29,6 +30,7 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
     const searchInputRef = useRef<TextInput>(null);
 
     const connectionState = useConnectionState();
+    const { user } = useAuth();
 
     const handleClickRefresh = () => {
         refreshVerifWaitingAction();
@@ -81,7 +83,7 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
             >
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickRefresh} title="Verifier les actions en attentes" />
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickActionsEnAttentes} title="Liste des action en attents" />
-                <Menu.Item disabled={!(connectionState?.isConnected && connectionState.isInternetReachable)} titleStyle={{color: ThemeColor.primary}} onPress={() => {
+                <Menu.Item disabled={!(user && connectionState?.isConnected && connectionState.isInternetReachable)} titleStyle={{color: ThemeColor.primary}} onPress={() => {
                     getAllNewOnlineNotesAndCreate();
                     closeMenu();
                 }} title="Recuperer les nouvelles notes en ligne" />

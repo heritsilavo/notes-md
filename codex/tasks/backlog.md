@@ -1,5 +1,12 @@
 # Backlog proposé
 
+## Authentification et propriété des notes
+
+1. [En cours] Ajouter le socle de session Supabase, le mode local sans connexion et le filtrage propriétaire des accès distants.
+2. Ajouter l’écran connexion/inscription et l’action explicite d’association des anciennes notes locales.
+3. Ajouter le stockage sécurisé de session et le déverrouillage par empreinte digitale.
+4. Préparer puis appliquer la synchronisation distante des roadmaps avec propriété utilisateur.
+
 1. Stabiliser le build Windows avec les versions CI et valider devDebug, UAT et prod APK/AAB.
 2. Sécuriser les écritures et le rejeu (NMD-01, NMD-02, NMD-03, NMD-05) et qualifier l’accès distant (NMD-06).
 3. Valider la migration v5→v6, le rapprochement par identifiant et les conditions de nettoyage (NMD-04, NMD-07, NMD-08).

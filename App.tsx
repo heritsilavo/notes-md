@@ -16,6 +16,7 @@ import CompareNoteScreen from './src/components/CompareNoteScreen/CompareNoteScr
 import RoadmapListScreen from './src/components/RoadmapListScreen/RoadmapListScreen';
 import RoadmapCreateScreen from './src/components/RoadmapCreateScreen/RoadmapCreateScreen';
 import RoadmapDetailScreen from './src/components/RoadmapDetailScreen/RoadmapDetailScreen';
+import { AuthProvider } from './src/contexts/AuthContext';
 
 const Stack = createNativeStackNavigator();
 const ConnectionStateContext = createContext<NetInfoState | null>(null)
@@ -37,9 +38,10 @@ function App(): React.JSX.Element {
 
   return (
     <ConnectionStateContext.Provider value={connectionState}>
-      <Provider>
-        <DatabaseProvider database={database}>
-          <NavigationContainer>
+      <AuthProvider>
+        <Provider>
+          <DatabaseProvider database={database}>
+            <NavigationContainer>
             <Stack.Navigator
               id={undefined}
               screenOptions={{
@@ -55,10 +57,11 @@ function App(): React.JSX.Element {
               <Stack.Screen name={EnumRouteNames.ROADMAP_CREATE} component={RoadmapCreateScreen} />
               <Stack.Screen name={EnumRouteNames.ROADMAP_DETAIL} component={RoadmapDetailScreen} />
             </Stack.Navigator>
-          </NavigationContainer>
-          <Toast />
-        </DatabaseProvider>
-      </Provider>
+            </NavigationContainer>
+            <Toast />
+          </DatabaseProvider>
+        </Provider>
+      </AuthProvider>
     </ConnectionStateContext.Provider>
   );
 }

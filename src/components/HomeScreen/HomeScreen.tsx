@@ -21,6 +21,7 @@ import { WatermelonNoteService } from "../../services/watermelon-notes-service";
 import { RemoteNoteService } from "../../services/remote-notes-services";
 import Loading from "../Loading/Loading";
 import Toast from "react-native-toast-message";
+import { useAuth } from "../../contexts/AuthContext";
 
 // Types
 type NoteEditorRouteProp = RouteProp<RootStackParamList, EnumRouteNames.HOME>;
@@ -59,6 +60,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
     clearFailedActions
   } = useWaitingActions();
   const connectionState = useConnectionState()
+  const { user } = useAuth();
 
   // Initialize component
   const initializeComponent = useCallback(async () => {
@@ -70,7 +72,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
         checkWaitingActions()
       ]);
 
-      if (!initialized.current && isConnected && waitingCount > 0) {
+      if (!initialized.current && isConnected && !!user && waitingCount > 0) {
         setShowConfirmationModal(true);
       } else {
         initialized.current = true;
@@ -82,9 +84,10 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
       initialized.current = true;
       await refreshNoteList();
     }
-  }, [checkWaitingActions, refreshNoteList]);
+  }, [checkWaitingActions, refreshNoteList, user]);
 
   const getAllNewOnlineNotesAndCreate = useCallback(async () => {
+    if (!user) return;
     try {
       setIsLoading(true);
       const localeNotes = await WatermelonNoteService.getAll();
@@ -113,7 +116,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
       setIsLoading(false);
       await refreshNoteList();
     }
-  }, []);
+  }, [user, refreshNoteList]);
 
   // Effects
   useEffect(() => {
@@ -121,7 +124,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
   }, [initializeComponent]);
 
   useEffect(() => {
-    if (!!connectionState && connectionState.isConnected && connectionState.isInternetReachable) {//Si connecté
+    if (!!connectionState && connectionState.isConnected && connectionState.isInternetReachable && !!user) {//Si connecté
 
       checkWaitingActions().then((waitingActionsCount) => {
         if (waitingActionsCount > 0) {
@@ -132,7 +135,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
       })
 
     }
-  }, [connectionState, refreshVerifWaitingAction])
+  }, [connectionState, refreshVerifWaitingAction, user])
 
   // Refresh when screen comes into focus and shouldRefreshNote is true
   useFocusEffect(

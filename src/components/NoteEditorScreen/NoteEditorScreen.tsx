@@ -29,6 +29,7 @@ import { WaitingActionDTO } from "../../types/model/waiting-action";
 import { WatermelonWaitingActionService } from "../../services/watermelon-waiting-action-service";
 import { useConnectionState } from "../../../App";
 import Loading from "../Loading/Loading";
+import { useAuth } from "../../contexts/AuthContext";
 
 // Types
 type NoteEditorRouteProp = RouteProp<RootStackParamList, EnumRouteNames.NOTE_EDITOR>;
@@ -46,7 +47,6 @@ type NoteEditorScreenProps = {
 // Constants
 const SELECTION_TIMEOUT = 50;
 const DEFAULT_NOTE_TITLE = "Note title";
-const DEFAULT_USER_ID = "default-user-123";
 
 // Context
 const EditModeContext = createContext<EditModeContextType>({
@@ -82,6 +82,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
 
   const { note: initialNote, isEditing, isExistingNote } = params;
   const connectionState = useConnectionState()
+  const { user } = useAuth();
 
   // State
   const [note, setNote] = useState(initialNote.contenu_note || "");
@@ -117,7 +118,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
     } else {
       await modifierUneNote();
     }
-  }, [isExistingNote, noteTitle, note, categories]);
+  }, [isExistingNote, noteTitle, note, categories, user]);
 
   const handleSelectionChange = useCallback((e: any) => {
     const { selection } = e.nativeEvent;
@@ -137,11 +138,12 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
 
     try {
       const isConnected = await connectionService.isConnected();
-      console.log("Is connected to the internet:", isConnected);
+      const canSync = isConnected && !!user;
+      console.log("Can synchronize:", canSync);
 
       // Check for existing note with same title
       const createdNotes = await WatermelonNoteService.getAll();
-      if (isConnected) {
+      if (canSync) {
         const remoteNotes = await RemoteNoteService.getAll();
         createdNotes.push(...remoteNotes);
       }
@@ -165,19 +167,19 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
         contenu_note: note,
         date_creation: currentTime,
         date_heure_note: currentTime,
-        date_sync: isConnected ? currentTime : null,
+        date_sync: canSync ? currentTime : null,
         categorie: categories,
         typenote: 'markdown',
         visible_pour_date_seulement: false,
         rappel: null,
-        synced: isConnected,
+        synced: canSync,
         status: 'created',
-        user_id: DEFAULT_USER_ID,
+        user_id: user?.id || '',
         parents: [],
         enfants: []
       };
 
-      if (isConnected) {
+      if (canSync) {
         const remoteNote = await RemoteNoteService.create(newNote);
 
         if (remoteNote) {
@@ -194,7 +196,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
       console.log("Note created successfully:", newNote);
 
       // CREATE A LINE IN WAITING ACTION
-      if (!isConnected) {
+      if (!canSync) {
         const newWaitinActionDTO: WaitingActionDTO = {
           type_action: 'CREATE',
           id: generateRandomId(),
@@ -229,6 +231,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
 
     try {
       const isConnected = await connectionService.isConnected();
+      const canSync = isConnected && !!user;
       const localeNote = await WatermelonNoteService.getById(initialNote.id);
 
       if (!localeNote) {
@@ -248,7 +251,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
       console.log("Note updated successfully:", updatedNote);
 
       // Update remote version if connected
-      if (isConnected && initialNote.supabase_id && initialNote.synced) {
+      if (canSync && initialNote.supabase_id && initialNote.synced) {
         if (!!initialNote && initialNote.contenu_note !== note) {
           // TODO: Handle case where remote content has changed
           // Aficher une VUE pour gerer les conflits de contenu
@@ -272,7 +275,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
 
         const remoteNote = await RemoteNoteService.update(initialNote.supabase_id, remoteUpdateDTO);
         console.log("Remote note updated successfully:", remoteNote);
-      } else if (isConnected && !initialNote.supabase_id) {
+      } else if (canSync && !initialNote.supabase_id) {
         console.warn("Note does not have a Supabase ID");
         const noteByNom = await RemoteNoteService.getByTitle(initialNote.nom_note);
         if (noteByNom) {
@@ -310,7 +313,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
       }
 
       // CREATE A LINE IN WAITING ACTION
-      if (!isConnected) {
+      if (!canSync) {
         const newWaitingActionDTO: WaitingActionDTO = {
           type_action: 'UPDATE',
           id: generateRandomId(),
@@ -338,7 +341,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
     } finally {
       setIsLoading(false);
     }
-  }, [note, noteTitle, categories])
+  }, [note, noteTitle, categories, user])
 
   // Keyboard handling
   useEffect(() => {
@@ -464,7 +467,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
   }, [note, selection, updateTextInputSelection]);
 
   const handleClickCompare = () => {
-    (connectionState?.isConnected && connectionState.isInternetReachable)
+    (user && connectionState?.isConnected && connectionState.isInternetReachable)
       && navigation.navigate(EnumRouteNames.COMPARE_NOTE_SCREEN, {
         noteTitle: initialNote.nom_note,
         id: initialNote.id,

@@ -5,15 +5,23 @@ import { supabase } from './supabase';
 import Toast from 'react-native-toast-message';
 
 export const RemoteNoteService = {
+  async getAuthenticatedUserId(): Promise<string | null> {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return null;
+    return user.id;
+  },
   /**
    * Récupère toutes les notes d'un utilisateur
    * @param userId ID de l'utilisateur
    * @returns Liste des notes ou une erreur
    */
   async getAll(): Promise<NoteDTO[]> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return [];
     const { data, error }: { data: NoteDTO[], error: any } = await supabase
       .from('notes')
       .select('*')
+      .eq('user_id', userId)
       .neq('status', 'deleted')
       .order('date_modification', { ascending: true });
 
@@ -35,8 +43,11 @@ export const RemoteNoteService = {
    * @returns La note créée ou une erreur
    */
   async create(note: NoteDTO): Promise<NoteDTO | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return null;
     const newNote: NoteDTO = {...note,
       supabase_id: note.supabase_id || generateRandomId(),
+      user_id: userId,
       contenu_note: encrypt(note.contenu_note)
     };
     const { data, error } : { data: NoteDTO, error: any } = await supabase
@@ -61,10 +72,13 @@ export const RemoteNoteService = {
    * @returns La note correspondante ou une erreur
    */
   async getBySupabaseId(supabaseId: string): Promise<NoteDTO | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return null;
     const { data, error } : { data: NoteDTO, error: any } = await supabase
       .from('notes')
       .select('*')
       .eq('supabase_id', supabaseId)
+      .eq('user_id', userId)
       .single();
 
     if (error) {
@@ -87,6 +101,8 @@ export const RemoteNoteService = {
     supabaseId: string,
     updates: Partial<NoteDTO>
   ): Promise<NoteDTO | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return null;
     const cryptedUpdate = {
       ...updates,
       status: updates.status || 'modified',
@@ -100,6 +116,7 @@ export const RemoteNoteService = {
       .from('notes')
       .update(cryptedUpdate)
       .eq('supabase_id', supabaseId)
+      .eq('user_id', userId)
       .select()
       .single();
 
@@ -119,11 +136,14 @@ export const RemoteNoteService = {
    * @returns {NoteDTO | null} La note correspondante ou null si non trouvée
    */
   async getByTitle(title: string): Promise<NoteDTO | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return null;
     const { data, error } : { data: NoteDTO, error: any } = await supabase
       .from('notes')
       .select('*')
       .neq('status', 'deleted')
       .eq('nom_note', title)
+      .eq('user_id', userId)
       .single();
 
     if (error) {
@@ -140,6 +160,8 @@ export const RemoteNoteService = {
     title: string,
     updates: Partial<NoteDTO>
   ): Promise<NoteDTO | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return null;
     const cryptedUpdate = {
       ...updates,
       status: updates.status || 'modified',
@@ -154,6 +176,7 @@ export const RemoteNoteService = {
       .update(cryptedUpdate)
       .neq('status', 'deleted')
       .eq('nom_note', title)
+      .eq('user_id', userId)
       .select()
       .single();
 
@@ -173,10 +196,13 @@ export const RemoteNoteService = {
    * @returns true si la suppression a réussi, false sinon
    */
   async delete(supabaseId: string): Promise<boolean> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return false;
     const { error } = await supabase
       .from('notes')
       .update({ status: 'deleted' })
       .eq('supabase_id', supabaseId)
+      .eq('user_id', userId)
       .neq('status', "deleted")
 
     if (error) {
@@ -193,10 +219,13 @@ export const RemoteNoteService = {
    * @returns true si la suppression a réussi, false sinon
    */
   async hardDelete(supabaseId: string): Promise<boolean> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return false;
     const { error } = await supabase
       .from('notes')
       .delete()
-      .eq('supabase_id', supabaseId);
+      .eq('supabase_id', supabaseId)
+      .eq('user_id', userId);
 
     if (error) {
       console.error('Error hard deleting note:', error);
@@ -212,6 +241,8 @@ export const RemoteNoteService = {
    * @returns Liste des notes à synchroniser ou une erreur
    */
   async getNotesToSync(userId: string): Promise<NoteDTO[] | null> {
+    const authenticatedUserId = await this.getAuthenticatedUserId();
+    if (!authenticatedUserId || authenticatedUserId !== userId) return null;
     const { data, error } : { data: NoteDTO[], error: any } = await supabase
       .from('notes')
       .select('*')
@@ -238,6 +269,8 @@ export const RemoteNoteService = {
    * @returns La note mise à jour ou une erreur
    */
   async markAsSynced(supabaseId: string): Promise<NoteDTO | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return null;
     const { data, error } = await supabase
       .from('notes')
       .update({
@@ -247,6 +280,7 @@ export const RemoteNoteService = {
       })
       .neq('status', 'deleted')
       .eq('supabase_id', supabaseId)
+      .eq('user_id', userId)
       .select()
       .single();
 
@@ -263,9 +297,12 @@ export const RemoteNoteService = {
    * @returns void
    */
   async clearAll(): Promise<void> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return;
     const { error } = await supabase
       .from('notes')
       .delete()
+      .eq('user_id', userId)
       .neq('status', 'blahblahblahhh');
 
     if (error) {
@@ -284,6 +321,8 @@ export const RemoteNoteService = {
    * @returns {Promise<NoteDTO[]>}
    */
   async getNotesExcludingTitles(excludedTitles: string[]): Promise<NoteDTO[]> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId) return [];
     if (!excludedTitles || excludedTitles.length === 0) {
       return this.getAll();
     }
@@ -292,6 +331,7 @@ export const RemoteNoteService = {
       .from('notes')
       .select('*')
       .not('nom_note', 'in', `(${excludedTitles.map(title => `'${title}'`).join(',')})`)
+      .eq('user_id', userId)
       .neq('status', 'deleted')
       .order('date_heure_note', { ascending: false });
 
