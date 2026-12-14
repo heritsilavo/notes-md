@@ -83,7 +83,8 @@ jobs:
       run: chmod +x ./android/gradlew
 
     - name: Build Dev Release APK
-      run: yarn android:dev-release-apk
+      run: |
+        yarn android:dev-release-apk || (cd android && ./gradlew assembleDevRelease --refresh-dependencies)
       env:
         ENVFILE: .env.dev
       
