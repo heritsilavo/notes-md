@@ -10,4 +10,4 @@ Fichiers modifiés : `App.tsx`, `RemoteNoteService`, `NoteEditorScreen`, `HomeSc
 
 Décisions : la session Supabase est persistée par AsyncStorage, l'interface actuelle reste accessible sans session, et les appels distants retournent une absence de données ou un échec contrôlé lorsqu'aucun utilisateur n'est connecté. Les écritures distantes utilisent exclusivement l'ID de session. La création locale hors connexion utilise un propriétaire vide jusqu'à l'association explicite prévue dans AUTH-02.
 
-Vérifications réalisées : revue du code et `git diff --check` uniquement. L'utilisateur a ensuite appliqué manuellement la migration Supabase ; la capture fournie confirme `Success. No rows returned`. Aucun test navigateur, émulateur ou autre test automatisé n'a été lancé.
+Vérifications réalisées : revue du code et `git diff --check` uniquement. L'utilisateur a ensuite appliqué manuellement la migration dans Supabase `dev` ; la capture fournie confirme `Success. No rows returned`. La migration `prod` reste à appliquer. Aucun test navigateur, émulateur ou autre test automatisé n'a été lancé.
