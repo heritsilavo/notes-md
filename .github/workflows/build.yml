@@ -31,7 +31,7 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '18.18.0'
+        node-version: '22'
         cache: 'yarn'
         
     - name: Enable Yarn
@@ -56,6 +56,8 @@ jobs:
         
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
+      with:
+        packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.1.12297006'
        
     - name: Cache Gradle packages
       uses: actions/cache@v3
@@ -79,22 +81,60 @@ jobs:
           
     - name: Make gradlew executable
       run: chmod +x ./android/gradlew
+
+    - name: Build Dev Release APK
+      run: |
+        yarn android:dev-release-apk || (cd android && ./gradlew assembleDevRelease --refresh-dependencies)
+      env:
+        ENVFILE: .env.dev
       
     - name: Build UAT Release APK
       run: yarn android:uat-release-apk
       env:
         ENVFILE: .env.uat
 
+    - name: Prepare production signing
+      env:
+        NOTEMD_RELEASE_KEYSTORE_BASE64: ${{ secrets.NOTEMD_RELEASE_KEYSTORE_BASE64 }}
+        NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
+        NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
+        NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
+      run: |
+        test -n "$NOTEMD_RELEASE_KEYSTORE_BASE64"
+        test -n "$NOTEMD_RELEASE_STORE_PASSWORD"
+        test -n "$NOTEMD_RELEASE_KEY_ALIAS"
+        test -n "$NOTEMD_RELEASE_KEY_PASSWORD"
+        printf '%s' "$NOTEMD_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/notemd-prod.keystore"
+        test -s "$RUNNER_TEMP/notemd-prod.keystore"
+        echo "NOTEMD_RELEASE_STORE_FILE=$RUNNER_TEMP/notemd-prod.keystore" >> "$GITHUB_ENV"
+
     - name: Build Prod Release APK (draft)
       run: yarn android:prod-release-apk
       env:
         ENVFILE: .env.prod
+        NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
+        NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
+        NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
+
+    - name: Preserve production upgrade signature
+      run: bash scripts/sign-prod-upgrade.sh android/app/build/outputs/apk/prod/release/app-prod-release.apk
+      env:
+        NOTEMD_RELEASE_STORE_PASSWORD: ${{ secrets.NOTEMD_RELEASE_STORE_PASSWORD }}
+        NOTEMD_RELEASE_KEY_ALIAS: ${{ secrets.NOTEMD_RELEASE_KEY_ALIAS }}
+        NOTEMD_RELEASE_KEY_PASSWORD: ${{ secrets.NOTEMD_RELEASE_KEY_PASSWORD }}
 
     - name: Upload UAT APK as artifact
       uses: actions/upload-artifact@v4
       with:
         name: app-uat-release
         path: android/app/build/outputs/apk/uat/release/*.apk
+        retention-days: 30
+
+    - name: Upload Dev APK as artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: app-dev-release
+        path: android/app/build/outputs/apk/dev/release/*.apk
         retention-days: 30
         
     - name: Upload Prod APK as artifact
@@ -141,7 +181,6 @@ jobs:
         make_latest: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
     - name: Create Draft Release for Prod
       if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
       uses: softprops/action-gh-release@v1
@@ -173,35 +212,3 @@ jobs:
         make_latest: false
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Comment PR with APKs
-      if: github.event_name == 'pull_request'
-      uses: actions/github-script@v7
-      with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
-        script: |
-          const { data: artifacts } = await github.rest.actions.listWorkflowRunArtifacts({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            run_id: context.runId,
-          });
-          
-          const uatArtifact = artifacts.artifacts.find(artifact => artifact.name === 'app-uat-release');
-          
-          let comment = '🤖 **APKs construites avec succès !**\n\n';
-          
-          if (uatArtifact) {
-            comment += '✅ **UAT Release APK** disponible dans les artifacts\n';
-          }
-          
-          comment += `\n📥 [Télécharger les artifacts](${context.payload.pull_request.html_url}/checks)\n\n`;
-          comment += '**Environnements de build:**\n';
-          comment += '- 🧪 UAT: Configuration de test utilisateur\n';
-          comment += '- 🔒 PROD: Version production (draft - visible uniquement par les mainteneurs)\n';
-          
-          await github.rest.issues.createComment({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body: comment
-          });

@@ -13,6 +13,9 @@ import { Provider } from 'react-native-paper';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import WaitingActionListScreen from './src/components/WaitingActionListScreen/WaitingActionListScreen';
 import CompareNoteScreen from './src/components/CompareNoteScreen/CompareNoteScreen';
+import RoadmapListScreen from './src/components/RoadmapListScreen/RoadmapListScreen';
+import RoadmapCreateScreen from './src/components/RoadmapCreateScreen/RoadmapCreateScreen';
+import RoadmapDetailScreen from './src/components/RoadmapDetailScreen/RoadmapDetailScreen';
 
 const Stack = createNativeStackNavigator();
 const ConnectionStateContext = createContext<NetInfoState | null>(null)
@@ -48,6 +51,9 @@ function App(): React.JSX.Element {
               <Stack.Screen name={EnumRouteNames.NOTE_EDITOR} component={NoteEditorScreen} />
               <Stack.Screen name={EnumRouteNames.WAITING_ACTIONS} component={WaitingActionListScreen} />
               <Stack.Screen name={EnumRouteNames.COMPARE_NOTE_SCREEN} component={CompareNoteScreen} />
+              <Stack.Screen name={EnumRouteNames.ROADMAP_LIST} component={RoadmapListScreen} />
+              <Stack.Screen name={EnumRouteNames.ROADMAP_CREATE} component={RoadmapCreateScreen} />
+              <Stack.Screen name={EnumRouteNames.ROADMAP_DETAIL} component={RoadmapDetailScreen} />
             </Stack.Navigator>
           </NavigationContainer>
           <Toast />

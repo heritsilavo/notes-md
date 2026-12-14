@@ -5,7 +5,7 @@ module.exports = {
       'module:react-native-dotenv',
       {
         moduleName: '@env',
-        path: '.env', // Toujours utiliser .env
+        path: process.env.ENVFILE || '.env',
         safe: false,
         allowUndefined: true,
       },

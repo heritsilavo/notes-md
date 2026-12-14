@@ -1,0 +1,9 @@
+# Backlog proposé
+
+1. Stabiliser le build Windows avec les versions CI et valider devDebug, UAT et prod APK/AAB.
+2. Sécuriser les écritures et le rejeu (NMD-01, NMD-02, NMD-03, NMD-05) et qualifier l’accès distant (NMD-06).
+3. Valider la migration v5→v6, le rapprochement par identifiant et les conditions de nettoyage (NMD-04, NMD-07, NMD-08).
+4. Réduire les mappings dupliqués et clarifier contrats d’erreur et types de navigation.
+5. Profiler les lectures et la grille avec des données représentatives (NMD-10, NMD-11).
+6. Extraire progressivement les Context et l’orchestration de synchronisation après stabilisation des tests.
+7. Tester les releases signées, l’isolation Supabase, les mises à niveau, les parcours Android/iOS et les protections CI.

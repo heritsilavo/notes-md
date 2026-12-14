@@ -15,5 +15,10 @@ export type RootStackParamList = {
     noteTitle: string;
     id: string;
     supabase_id: string;
-  }
+  };
+  [EnumRouteNames.ROADMAP_LIST]: undefined;
+  [EnumRouteNames.ROADMAP_CREATE]: { edit: { id: string; title: string; description?: string } } | undefined;
+  [EnumRouteNames.ROADMAP_DETAIL]: {
+    roadmapId: string;
+  };
 };

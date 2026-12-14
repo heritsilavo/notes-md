@@ -1,0 +1,70 @@
+# Dépendances
+
+Yarn Classic, 1248 sélecteurs extraits. Package-lock v3, 1093 entrées racine incluse. La CI utilise `yarn install --frozen-lockfile`. Un tiret indique une résolution absente du relevé.
+
+| Package | Déclarée | Yarn | npm | Imports directs repérés | Risque |
+|---|---|---|---|---|---|
+| `@nozbe/watermelondb` | ^0.28.0 | 0.28.0 | 0.28.0 | `App.tsx`, `src/database/index.ts`, `src/database/schema.ts`, `src/models/NoteModel.ts`, `src/models/RoadmapModel.ts`, `src/models/RoadmapNodeModel.ts`, `src/models/WaitingActionModel.ts`, `src/services/watermelon-notes-service.ts`, `src/services/watermelon-roadmap-node-service.ts`, `src/services/watermelon-roadmap-service.ts`, `src/services/watermelon-waiting-action-service.ts` | Intégrité des données |
+| `@nozbe/with-observables` | ^1.6.0 | 1.6.0 | 1.6.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-async-storage/async-storage` | ^2.2.0 | 2.2.0 | 2.2.0 | `src/components/HomeScreen/NotesList/NotesList.tsx`, `src/services/supabase.ts` | Compatibilité build/runtime |
+| `@react-native-clipboard/clipboard` | ^1.16.3 | 1.17.2 | 1.17.2 | `src/components/NoteEditorScreen/Header/Header.tsx` | Compatibilité build/runtime |
+| `@react-native-community/datetimepicker` | ^8.4.2 | 8.6.0 | 8.6.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-community/netinfo` | ^11.4.1 | 11.4.1 | 11.4.1 | `App.tsx`, `src/components/WaitingActionListScreen/WaitingActionListScreen.tsx`, `src/services/conneciont-service.ts` | Compatibilité build/runtime |
+| `@react-native-picker/picker` | ^2.11.4 | 2.13.2 | 2.13.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-vector-icons/evil-icons` | ^12.0.0 | 12.0.0 | 12.0.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-vector-icons/fontawesome6` | ^12.0.0 | 12.0.0 | 12.0.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-navigation/native` | ^7.1.10 | 7.1.10 | 7.1.10 | `App.tsx`, `src/components/CompareNoteScreen/CompareNoteScreen.tsx`, `src/components/CustomHeader/CustomHeader.tsx`, `src/components/HomeScreen/HomeScreen.tsx`, `src/components/HomeScreen/HomeScreenHeader/HomeScreenHeader.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteItem.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteTreeItem.tsx`, `src/components/HomeScreen/PlusButton/PlusButton.tsx`, `src/components/NoteEditorScreen/NoteEditorScreen.tsx`, `src/components/RoadmapCreateScreen/RoadmapCreateScreen.tsx`, `src/components/RoadmapDetailScreen/RoadmapDetailScreen.tsx`, `src/components/RoadmapListScreen/RoadmapListScreen.tsx` | Compatibilité build/runtime |
+| `@react-navigation/native-stack` | ^7.3.14 | 7.3.14 | 7.3.14 | `App.tsx` | Compatibilité build/runtime |
+| `@supabase/supabase-js` | ^2.50.3 | 2.120.0 | 2.120.0 | `src/services/supabase.ts` | Intégrité des données |
+| `axios` | ^1.10.0 | 1.10.0 | 1.10.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `crypto-js` | ^4.2.0 | 4.2.0 | 4.2.0 | `src/services/crypto-js.ts` | Intégrité des données |
+| `react` | 19.0.0 | 19.0.0 | 19.0.0 | `App.tsx`, `__tests__/App.test.tsx`, `src/components/CompareNoteScreen/CompareNoteScreen.tsx`, `src/components/CustomHeader/CustomHeader.tsx`, `src/components/HomeScreen/CategoriesSelector/CategoriesSelector.tsx`, `src/components/HomeScreen/DaysSelector/DaysSelector.tsx`, `src/components/HomeScreen/HomeScreen.tsx`, `src/components/HomeScreen/HomeScreenHeader/HomeScreenHeader.tsx`, `src/components/HomeScreen/NotesList/NoteItem/Modals/ConfirmDeleteModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/Modals/ContextualMenuModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteItem.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteTreeItem.tsx`, `src/components/HomeScreen/NotesList/NotesList.tsx`, `src/components/HomeScreen/NotesList/NotesListeWIthChilds.tsx`, `src/components/MyFlexibleGrid/flex-grid/index.tsx`, `src/components/MyFlexibleGrid/flex-grid/types.ts`, `src/components/MyFlexibleGrid/hooks/use-throttle.ts`, `src/components/MyFlexibleGrid/libs/render-prop-component.tsx`, `src/components/MyFlexibleGrid/responsive-grid/ResponsiveGrid.tsx`, `src/components/MyFlexibleGrid/responsive-grid/types.ts`, `src/components/NoteEditorScreen/FormattingToolbar/FormattingToolbar.tsx`, `src/components/NoteEditorScreen/NoteEditorScreen.tsx`, `src/components/RoadmapCreateScreen/RoadmapCreateScreen.tsx`, `src/components/RoadmapDetailScreen/RoadmapDetailScreen.tsx`, `src/components/RoadmapDetailScreen/RoadmapNodeItem.tsx`, `src/components/RoadmapListScreen/RoadmapListItem.tsx`, `src/components/RoadmapListScreen/RoadmapListScreen.tsx`, `src/components/WaitingActionListScreen/WaitingActionListScreen.tsx`, `src/hooks/homescreens/hooks.ts` | Compatibilité build/runtime |
+| `react-native` | 0.79.2 | 0.79.2 | 0.79.2 | `App.tsx`, `index.js`, `src/components/CompareNoteScreen/CompareNoteScreen.tsx`, `src/components/CustomHeader/CustomHeader.tsx`, `src/components/HomeScreen/CategoriesSelector/CategoriesSelector.tsx`, `src/components/HomeScreen/DaysSelector/DaysSelector.tsx`, `src/components/HomeScreen/HomeScreen.tsx`, `src/components/HomeScreen/HomeScreenHeader/HomeScreenHeader.tsx`, `src/components/HomeScreen/Modals/ConfirmationModal.tsx`, `src/components/HomeScreen/Modals/FailureModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/Modals/ConfirmDeleteModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/Modals/ContextualMenuModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteItem.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteTreeItem.tsx`, `src/components/HomeScreen/NotesList/NotesList.tsx`, `src/components/HomeScreen/NotesList/NotesListeWIthChilds.tsx`, `src/components/HomeScreen/PlusButton/PlusButton.tsx`, `src/components/Loading/Loading.tsx`, `src/components/MyFlexibleGrid/flex-grid/index.tsx`, `src/components/MyFlexibleGrid/flex-grid/types.ts`, `src/components/MyFlexibleGrid/responsive-grid/ResponsiveGrid.tsx`, `src/components/MyFlexibleGrid/responsive-grid/types.ts`, `src/components/NoteEditorScreen/FormattingToolbar/FormattingToolbar.tsx`, `src/components/NoteEditorScreen/Header/Header.tsx`, `src/components/NoteEditorScreen/MarkdownViewer/MarkdownViewer.tsx`, `src/components/NoteEditorScreen/NoteEditorScreen.tsx`, `src/components/RoadmapCreateScreen/RoadmapCreateScreen.tsx`, `src/components/RoadmapDetailScreen/RoadmapDetailScreen.tsx`, `src/components/RoadmapDetailScreen/RoadmapNodeItem.tsx`, `src/components/RoadmapListScreen/RoadmapListItem.tsx`, `src/components/RoadmapListScreen/RoadmapListScreen.tsx`, `src/components/WaitingActionListScreen/WaitingActionListScreen.tsx`, `src/database/index.ts`, `src/env/env.ts` | Compatibilité build/runtime |
+| `react-native-crypto-js` | ^1.0.0 | 1.0.0 | 1.0.0 | Vérifier outils, plugins ou autolinking | Intégrité des données |
+| `react-native-dotenv` | ^3.4.11 | 3.4.12 | 3.4.12 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-flexible-grid` | ^0.2.4 | 0.2.4 | 0.2.4 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-get-random-values` | ^1.11.0 | 1.11.0 | 1.11.0 | `App.tsx` | Compatibilité build/runtime |
+| `react-native-markdown-display` | ^7.0.2 | 7.0.2 | 7.0.2 | `src/components/NoteEditorScreen/MarkdownViewer/MarkdownViewer.tsx` | Compatibilité build/runtime |
+| `react-native-paper` | ^5.14.5 | 5.14.5 | 5.14.5 | `App.tsx`, `src/components/HomeScreen/HomeScreen.tsx`, `src/components/HomeScreen/HomeScreenHeader/HomeScreenHeader.tsx`, `src/components/HomeScreen/Modals/ConfirmationModal.tsx`, `src/components/HomeScreen/Modals/FailureModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/Modals/ConfirmDeleteModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/Modals/ContextualMenuModal.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteItem.tsx`, `src/components/HomeScreen/NotesList/NotesList.tsx`, `src/components/RoadmapDetailScreen/RoadmapDetailScreen.tsx`, `src/components/WaitingActionListScreen/WaitingActionListScreen.tsx` | Compatibilité build/runtime |
+| `react-native-safe-area-context` | ^5.4.1 | 5.4.1 | 5.4.1 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-screens` | ^4.11.1 | 4.11.1 | 4.11.1 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-sqlite-storage` | ^6.0.1 | 6.0.1 | 6.0.1 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-super-grid` | ^6.0.1 | 6.0.1 | 6.0.1 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-svg` | ^15.12.0 | 15.12.0 | 15.12.0 | `global.d.ts` | Compatibilité build/runtime |
+| `react-native-toast-message` | ^2.3.3 | 2.5.2 | 2.5.2 | `App.tsx`, `src/components/CompareNoteScreen/CompareNoteScreen.tsx`, `src/components/HomeScreen/HomeScreen.tsx`, `src/components/HomeScreen/NotesList/NoteItem/NoteItem.tsx`, `src/components/NoteEditorScreen/NoteEditorScreen.tsx`, `src/hooks/homescreens/hooks.ts`, `src/services/remote-notes-services.ts`, `src/services/watermelon-waiting-action-service.ts` | Compatibilité build/runtime |
+| `react-native-url-polyfill` | ^2.0.0 | 2.0.0 | 2.0.0 | `src/services/supabase.ts` | Compatibilité build/runtime |
+| `react-native-vector-icons` | ^10.2.0 | 10.2.0 | 10.2.0 | `src/components/HomeScreen/NotesList/NoteItem/NoteTreeItem.tsx`, `src/components/HomeScreen/NotesList/NotesList.tsx`, `src/components/NoteEditorScreen/FormattingToolbar/FormattingToolbar.tsx`, `src/components/WaitingActionListScreen/WaitingActionListScreen.tsx` | Compatibilité build/runtime |
+| `react-native-webview` | ^13.15.0 | 13.15.0 | 13.15.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `yarn` | ^1.22.22 | 1.22.22 | 1.22.22 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@babel/core` | ^7.25.2 | 7.27.3 | 7.27.3 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@babel/plugin-proposal-decorators` | ^7.28.0 | 7.29.17 | 7.29.17 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@babel/preset-env` | ^7.25.3 | 7.27.2 | 7.27.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@babel/runtime` | ^7.25.0 | 7.27.3 | 7.27.3 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-community/cli` | 18.0.0 | 18.0.0 | 18.0.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-community/cli-platform-android` | 18.0.0 | 18.0.0 | 18.0.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native-community/cli-platform-ios` | 18.0.0 | 18.0.0 | 18.0.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native/babel-preset` | 0.79.2 | 0.79.2 | 0.79.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native/eslint-config` | 0.79.2 | 0.79.2 | 0.79.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native/metro-config` | 0.79.2 | 0.79.2 | 0.79.2 | `metro.config.js` | Compatibilité build/runtime |
+| `@react-native/typescript-config` | ^0.81.0 | 0.81.6 | 0.81.6 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@types/jest` | ^29.5.13 | 29.5.14 | 29.5.14 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@types/react` | ^19.0.0 | 19.1.6 | 19.1.6 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@types/react-native-dotenv` | ^0.2.2 | 0.2.2 | 0.2.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@types/react-native-vector-icons` | ^6.4.18 | 6.4.18 | 6.4.18 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@types/react-test-renderer` | ^19.0.0 | 19.1.0 | 19.1.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `eslint` | ^8.19.0 | 8.57.1 | 8.57.1 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `jest` | ^29.6.3 | 29.7.0 | 29.7.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `prettier` | 2.8.8 | 2.8.8 | 2.8.8 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-make` | ^1.0.1 | 1.0.1 | 1.0.1 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `react-native-svg-transformer` | ^1.5.1 | 1.5.1 | 1.5.1 | `metro.config.js` | Compatibilité build/runtime |
+| `react-test-renderer` | 19.0.0 | 19.0.0 | 19.0.0 | `__tests__/App.test.tsx` | Compatibilité build/runtime |
+| `typescript` | 5.0.4 | 5.0.4 | 5.0.4 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native/gradle-plugin` | transitif | 0.79.2 | 0.79.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@react-native/codegen` | transitif | 0.79.2 | 0.79.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `metro` | transitif | 0.82.4 | 0.82.4 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `markdown-it` | transitif | 10.0.0 | 10.0.0 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `rxjs` | transitif | 7.8.2 | 7.8.2 | Vérifier outils, plugins ou autolinking | Compatibilité build/runtime |
+| `@supabase/auth-js` | transitif | 2.120.0 | 2.120.0 | Vérifier outils, plugins ou autolinking | Intégrité des données |
+| `@supabase/postgrest-js` | transitif | 2.120.0 | 2.120.0 | Vérifier outils, plugins ou autolinking | Intégrité des données |
+
+Comparer les résolutions discordantes avant de changer de gestionnaire. Le chargement de polices via Gradle, les plugins Babel/Metro et l’autolinking expliquent certains usages indirects. Vérifier WebView, les variantes CryptoJS, sqlite-storage et les grilles externes. Aucun contrôle CVE ou licence effectué.

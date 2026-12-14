@@ -2,6 +2,7 @@
 #
 # Fichiers .env - CORRIGÉS
 .env*
+/.private/
 
 .DS_Store
 

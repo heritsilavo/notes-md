@@ -83,8 +83,8 @@ android {
         applicationId "com.notemd"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1.0"
         resValue "string", "build_config_package", "com.notemd"
     }
     signingConfigs {
@@ -94,15 +94,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        production {
+            def releaseStore = System.getenv('NOTEMD_RELEASE_STORE_FILE')
+            if (releaseStore) {
+                storeFile file(releaseStore)
+            }
+            storePassword System.getenv('NOTEMD_RELEASE_STORE_PASSWORD')
+            keyAlias System.getenv('NOTEMD_RELEASE_KEY_ALIAS')
+            keyPassword System.getenv('NOTEMD_RELEASE_KEY_PASSWORD')
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
@@ -111,18 +117,21 @@ android {
     productFlavors {
         dev {
             dimension "environment"
+            signingConfig signingConfigs.debug
             minSdkVersion rootProject.ext.minSdkVersion
             targetSdkVersion rootProject.ext.targetSdkVersion
             applicationIdSuffix '.dev'
         }
         uat {
             dimension "environment"
+            signingConfig signingConfigs.debug
             minSdkVersion rootProject.ext.minSdkVersion
             targetSdkVersion rootProject.ext.targetSdkVersion
             applicationIdSuffix '.uat'
         }
         prod {
             dimension "environment"
+            signingConfig signingConfigs.production
             minSdkVersion rootProject.ext.minSdkVersion
             targetSdkVersion rootProject.ext.targetSdkVersion
         }

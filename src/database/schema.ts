@@ -1,7 +1,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb'
 
 export const schema = appSchema({
-  version: 5,
+  version: 6,
   tables: [
     tableSchema({
       name: 'notes',
@@ -30,6 +30,28 @@ export const schema = appSchema({
         { name: 'type_action', type: 'string' },
         { name: 'note', type: 'string' }, // JSON stocké comme string
         { name: 'time', type: 'number' }   // Date stockée comme timestamp
+      ]
+    }),
+    tableSchema({
+      name: 'roadmaps',
+      columns: [
+        { name: 'title', type: 'string' },
+        { name: 'description', type: 'string' },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' }
+      ]
+    }),
+    tableSchema({
+      name: 'roadmap_nodes',
+      columns: [
+        { name: 'roadmap_id', type: 'string' },
+        { name: 'title', type: 'string' },
+        { name: 'description', type: 'string' },
+        { name: 'order', type: 'number' },
+        { name: 'status', type: 'string' }, // 'locked' | 'unlocked' | 'completed'
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+        { name: 'dependencies', type: 'string' } // Stocker les dépendances comme stringifié JSON
       ]
     }),
   ]
