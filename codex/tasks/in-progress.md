@@ -18,6 +18,6 @@
 - [x] Compter les notes locales sans propriétaire.
 - [x] Associer volontairement ces notes au compte courant.
 - [x] Marquer les notes associées comme nouvelles notes à synchroniser.
-- [ ] Valider manuellement les parcours sur Supabase `dev`.
+- [~] Valider manuellement les parcours sur Supabase `dev` : écran et validation locale vérifiés sur émulateur ; connexion réelle et association à vérifier avec un compte `dev`.
 
 La branche feature/roadmap contient le flux des roadmaps. Sa validation en migration et sur appareil reste ouverte. L’état réel des travaux de développement hors dépôt local ne peut pas être déduit de l’audit.
