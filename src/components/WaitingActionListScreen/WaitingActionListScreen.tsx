@@ -9,6 +9,7 @@ import { Modal, Portal, Button, Divider } from "react-native-paper";
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useConnectionState } from "../../../App";
 import { NetInfoState } from "@react-native-community/netinfo";
+import { useAuth } from "../../contexts/AuthContext";
 
 // Ajout de couleurs supplémentaires pour les états
 const ExtendedThemeColors = {
@@ -28,6 +29,7 @@ export default function WaitingActionListScreen() {
     const [visible, setVisible] = useState(false);
     const [confirmVisible, setConfirmVisible] = useState(false);
     const connectionState : NetInfoState | null = useConnectionState();
+    const { user } = useAuth();
 
     const showModal = (action: WaitingActionDTO) => {
       setSelectedAction(action);
@@ -41,7 +43,7 @@ export default function WaitingActionListScreen() {
     const refreshWaitingActionsList = async () => {
         try {
             setLoading(true);
-            const waitingActions = await WatermelonWaitingActionService.getAllWaitingAction();
+            const waitingActions = await WatermelonWaitingActionService.getAllWaitingAction(user?.id);
             setActions(waitingActions);
         } catch (error) {
             console.error("Error fetching waiting actions:", error);
@@ -54,7 +56,7 @@ export default function WaitingActionListScreen() {
       if (!selectedAction) return;
       
       try {
-        await WatermelonWaitingActionService.deleteWaitingAction(selectedAction.id);
+        await WatermelonWaitingActionService.deleteWaitingAction(selectedAction.id, user?.id);
         refreshWaitingActionsList();
         hideConfirmDialog();
         hideModal();
@@ -83,7 +85,7 @@ export default function WaitingActionListScreen() {
 
     useEffect(() => {
         refreshWaitingActionsList()
-    }, []);
+    }, [user?.id]);
 
     if (loading) {
         return <Loading />;

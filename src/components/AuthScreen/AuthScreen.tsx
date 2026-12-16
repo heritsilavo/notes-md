@@ -64,7 +64,7 @@ export default function AuthScreen() {
     setBusy(true);
     try {
       await signOut();
-      setMessage('Session fermée. Le mode local reste disponible.');
+      setMessage('Session fermée. Les notes synchronisées du compte ont été retirées de cet appareil ; les notes locales restent disponibles.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Impossible de fermer la session.');
     } finally {

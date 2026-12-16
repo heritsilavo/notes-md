@@ -1,5 +1,9 @@
 # État au 13 décembre 2026
 
+## Mise à jour du 16 décembre — nettoyage à la déconnexion
+
+À la déconnexion, les notes distantes déjà synchronisées pour le compte sont purgées du cache WatermelonDB ; les notes locales non synchronisées et actions en attente sont conservées. Les actions en attente et leur liste sont désormais filtrées par propriétaire pour éviter leur application ou leur affichage sous un autre compte. L'action « Recuperer les nouvelles notes en ligne » est masquée lorsque le compte ou Internet manque. Voir [la session 029](sessions/029-signout-local-cache.md). Aucun build ni test automatisé n'a été lancé.
+
 ## Mise à jour du 16 décembre — envoi de copies de notes
 
 Le modèle de partage lecture/modification et de transfert est remplacé côté code par **Envoyer une copie**. La migration `supabase/migrations/202612160001_note_copy_to_user.sql` clone une note appartenant à l'expéditeur avec de nouveaux identifiants, vérifie l'e-mail du destinataire, rend le destinataire propriétaire du clone et remet les politiques RLS en accès propriétaire uniquement. Les anciennes données `note_shares` sont conservées mais ne donnent plus accès aux notes. La migration est préparée, pas encore appliquée en dev ; il faut l'appliquer manuellement avant les essais. Voir [la session 027](sessions/027-note-copy-to-user.md) et la [décision 008](decisions/008-note-sharing-and-offline.md).

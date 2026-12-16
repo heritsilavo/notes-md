@@ -85,10 +85,12 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickRefresh} title="Verifier les actions en attentes" />
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickActionsEnAttentes} title="Liste des action en attents" />
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickAuth} title={user ? "Compte connecté" : "Connexion / compte"} />
-                <Menu.Item disabled={!(user && connectionState?.isConnected && connectionState.isInternetReachable)} titleStyle={{color: ThemeColor.primary}} onPress={() => {
-                    getAllNewOnlineNotesAndCreate();
-                    closeMenu();
-                }} title="Recuperer les nouvelles notes en ligne" />
+                {user && connectionState?.isConnected && connectionState.isInternetReachable && (
+                    <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={() => {
+                        getAllNewOnlineNotesAndCreate();
+                        closeMenu();
+                    }} title="Recuperer les nouvelles notes en ligne" />
+                )}
                 <Menu.Item titleStyle={{color: ThemeColor.primary}} onPress={handleClickClearLocaleDatabaseInMenu} title="Nettoyer la base de données locale" />
             </Menu>
 

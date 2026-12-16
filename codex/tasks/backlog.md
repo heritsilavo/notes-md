@@ -5,7 +5,7 @@
 1. [Terminé dev] Ajouter le socle de session Supabase, le mode local sans connexion et le filtrage propriétaire des accès distants (RLS appliqué en `dev`, à appliquer en `prod`).
 2. [En cours dev] Ajouter l’écran connexion/inscription et l’action explicite d’association des anciennes notes locales.
 3. [Session sécurisée validée dev] Ajouter le stockage Keychain de session ; l'empreinte configurée reste à vérifier.
-4. [En cours dev] Notes : envoyer une copie indépendante à un compte existant ; appliquer la migration `202612160001_note_copy_to_user.sql`, puis vérifier en dev l'isolation du propriétaire et l'arrivée de la copie.
+4. [En cours dev] Notes : envoi de copie indépendante, nettoyage du cache distant à la déconnexion et récupération distante visible uniquement connecté/en ligne ; appliquer la migration `202612160001_note_copy_to_user.sql`, puis vérifier en dev l'isolation du propriétaire et l'arrivée de la copie.
 5. Préparer puis appliquer la synchronisation distante des roadmaps avec propriété utilisateur.
 
 1. Stabiliser le build Windows avec les versions CI et valider devDebug, UAT et prod APK/AAB.

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import type { Session, User } from '@supabase/supabase-js';
 import { AuthService } from '../services/auth-service';
 import { BiometricService } from '../services/biometric-service';
+import { WatermelonNoteService } from '../services/watermelon-notes-service';
 
 type AuthContextValue = {
   loading: boolean;
@@ -75,6 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    const userId = session?.user.id;
+    if (userId) await WatermelonNoteService.clearSyncedForUser(userId);
     await AuthService.signOut();
     setBiometricLocked(false);
   };

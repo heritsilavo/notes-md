@@ -4,6 +4,39 @@ import { NoteDTO } from '../types/model/note';
 import { Q } from '@nozbe/watermelondb';
 
 export const WatermelonNoteService = {
+  async clearSyncedForUser(userId: string): Promise<number> {
+    if (!userId) return 0;
+
+    const notesCollection = database.get<NoteModel>('notes');
+    const allNotes = await notesCollection.query().fetch();
+    const cachedNotes = allNotes.filter(
+      note => note.user_id === userId && note.synced && !!note.supabase_id,
+    );
+    if (cachedNotes.length === 0) return 0;
+
+    const cachedIds = new Set(cachedNotes.map(note => note.id));
+    const retainedNotes = allNotes.filter(note => !cachedIds.has(note.id));
+
+    await database.write(async () => {
+      for (const note of retainedNotes) {
+        const parents = note.parents.filter(id => !cachedIds.has(id));
+        const children = note.enfants.filter(id => !cachedIds.has(id));
+        if (parents.length !== note.parents.length || children.length !== note.enfants.length) {
+          await note.update(updated => {
+            updated.parents = parents;
+            updated.enfants = children;
+          });
+        }
+      }
+
+      for (const note of cachedNotes) {
+        await note.destroyPermanently();
+      }
+    });
+
+    return cachedNotes.length;
+  },
+
   async getUnownedCount(): Promise<number> {
     const notesCollection = database.get<NoteModel>('notes');
     const notes = await notesCollection.query().fetch();

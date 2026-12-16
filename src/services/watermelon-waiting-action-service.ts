@@ -7,14 +7,21 @@ import { WatermelonNoteService } from './watermelon-notes-service';
 import { connectionService } from './conneciont-service';
 import { generateRandomId } from './generate-id';
 
+function belongsToUser(action: WaitingActionModel, userId?: string): boolean {
+  const note = action.note;
+  const ownerId = note?.after?.user_id || note?.before?.user_id || '';
+  return ownerId === '' || (!!userId && ownerId === userId);
+}
+
 
 export const WatermelonWaitingActionService = {
   /**
    * Récupère toutes les actions en attente
    */
-  async getAllWaitingAction(): Promise<WaitingActionDTO[]> {
+  async getAllWaitingAction(userId?: string): Promise<WaitingActionDTO[]> {
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
-    const waitingActions = await waitingActionsCollection.query().fetch();
+    const waitingActions = (await waitingActionsCollection.query().fetch())
+      .filter(action => belongsToUser(action, userId));
 
     return waitingActions.map(action => ({
       id: action.id,
@@ -75,11 +82,11 @@ export const WatermelonWaitingActionService = {
   * NE MARCHE PAS !!!
   * ERROR="Remember that if you're calling a reader/writer from another reader/writer, you must use callReader()/callWriter(). See docs for more details."
    */
-  async applyAndDeleteOne(id: string): Promise<boolean> {
+  async applyAndDeleteOne(id: string, userId?: string): Promise<boolean> {
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
 
     try {
-      if (!(await connectionService.isConnected()) || !(await RemoteNoteService.getAuthenticatedUserId())) {
+      if (!userId || !(await connectionService.isConnected()) || (await RemoteNoteService.getAuthenticatedUserId()) !== userId) {
         return false;
       }
       const action = await waitingActionsCollection.find(id);
@@ -88,6 +95,7 @@ export const WatermelonWaitingActionService = {
         console.warn(`Waiting action with id ${id} not found`);
         return false;
       }
+      if (!belongsToUser(action, userId)) return false;
 
       await database.write(async () => {
         // Ici vous pouvez ajouter la logique pour appliquer l'action
@@ -133,9 +141,12 @@ export const WatermelonWaitingActionService = {
  * Applique toutes les actions en attente et les supprime
  * Utilise la fonction applyAndDeleteOne
  */
-  async applyAndDeleteAll(): Promise<{ applied: number; failed: number, failureCauses: string[] }> {
+  async applyAndDeleteAll(userId?: string): Promise<{ applied: number; failed: number, failureCauses: string[] }> {
+    if (!userId) return { applied: 0, failed: 0, failureCauses: [] };
+
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
-    const allActions = await waitingActionsCollection.query().fetch();
+    const allActions = (await waitingActionsCollection.query().fetch())
+      .filter(action => belongsToUser(action, userId));
 
     let applied = 0;
     let failed = 0;
@@ -240,13 +251,25 @@ export const WatermelonWaitingActionService = {
     });
   },
 
+  async deleteMany(ids: string[], userId?: string): Promise<void> {
+    if (ids.length === 0) return;
+    const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
+    const actions = await Promise.all(ids.map(id => waitingActionsCollection.find(id).catch(() => null)));
+
+    await database.write(async () => {
+      for (const action of actions) {
+        if (action && belongsToUser(action, userId)) await action.destroyPermanently();
+      }
+    });
+  },
+
   /**
    * Compte le nombre d'actions en attente
    */
-  async getCount(): Promise<number> {
+  async getCount(userId?: string): Promise<number> {
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
-    const count = await waitingActionsCollection.query().fetchCount();
-    return count;
+    const actions = await waitingActionsCollection.query().fetch();
+    return actions.filter(action => belongsToUser(action, userId)).length;
   },
 
   /**
@@ -269,12 +292,12 @@ export const WatermelonWaitingActionService = {
   /**
    * Supprime une action en attente par son ID
    */
-  async deleteWaitingAction(id: string): Promise<void> {
+  async deleteWaitingAction(id: string, userId?: string): Promise<void> {
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
 
     try {
       const action = await waitingActionsCollection.find(id);
-      if (action) {
+      if (action && belongsToUser(action, userId)) {
         await database.write(async () => {
           await action.destroyPermanently();
         });

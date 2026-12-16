@@ -10,4 +10,6 @@ Les lectures, créations, modifications et suppressions distantes sont limitées
 
 Tous les appels distants sont refusés lorsque le réseau Internet ou la session ne sont pas disponibles. Les actions locales restent dans la file et ne sont supprimées qu'après confirmation d'une écriture distante réussie.
 
+À la déconnexion explicite, les notes distantes synchronisées en cache pour le compte courant sont supprimées de WatermelonDB. Les notes non synchronisées et les actions en attente sont préservées pour éviter de perdre le travail hors ligne ; les actions sont filtrées par propriétaire et ne sont pas appliquées avec le compte d'un autre utilisateur. La récupération de notes en ligne n'est proposée que si un compte est connecté et que l'accès Internet est disponible.
+
 La migration `202612150001_note_sharing.sql` a été appliquée dans `dev`, mais son modèle de droits est remplacé par `202612160001_note_copy_to_user.sql`. Cette nouvelle migration doit être appliquée dans `dev` avant de vérifier le clonage entre comptes. Elle n'a pas été appliquée dans cette session et ne doit être propagée à UAT/prod qu'après validation en dev.

@@ -65,8 +65,6 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
   // Initialize component
   const initializeComponent = useCallback(async () => {
     try {
-      console.log("Actions en attente:", await WatermelonWaitingActionService.getAllWaitingAction());
-
       const [isConnected, waitingCount] = await Promise.all([
         connectionService.isConnected(),
         checkWaitingActions()
@@ -87,9 +85,8 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
   }, [checkWaitingActions, refreshNoteList, user]);
 
   const getAllNewOnlineNotesAndCreate = useCallback(async () => {
-    if (!user) return;
+    if (!user || !connectionState?.isConnected || !connectionState.isInternetReachable) return;
     if (!(await connectionService.isConnected())) {
-      Toast.show({ type: 'error', text1: 'Hors connexion', text2: 'Connecte-toi à Internet pour récupérer les notes en ligne.' });
       return;
     }
     try {
@@ -127,7 +124,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
       setIsLoading(false);
       await refreshNoteList();
     }
-  }, [user, refreshNoteList]);
+  }, [user, connectionState, refreshNoteList]);
 
   // Effects
   useEffect(() => {

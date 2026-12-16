@@ -31,22 +31,24 @@ const TOAST_MESSAGES = {
 export const useWaitingActions = () => {
     const [waitingActionsCount, setWaitingActionsCount] = useState(0);
     const [failedActions, setFailedActions] = useState<string[]>([]);
+    const { user } = useAuth();
+    const userId = user?.id;
 
     const checkWaitingActions = useCallback(async () => {
         try {
-            const count = await WatermelonWaitingActionService.getCount();
+            const count = await WatermelonWaitingActionService.getCount(userId);
             setWaitingActionsCount(count);
             return count;
         } catch (error) {
             console.error("Erreur lors de la vérification des actions en attente:", error);
             return 0;
         }
-    }, []);
+    }, [userId]);
 
     const applyWaitingActions = useCallback(async (): Promise<string[]> => {
         try {
             console.log("Application des actions en attente...");
-            const { failureCauses = [] } = await WatermelonWaitingActionService.applyAndDeleteAll();
+            const { failureCauses = [] } = await WatermelonWaitingActionService.applyAndDeleteAll(userId);
 
             Toast.show({
                 type: 'success',
@@ -63,11 +65,11 @@ export const useWaitingActions = () => {
             console.error("Erreur lors de l'application des actions:", error);
             throw error;
         }
-    }, [waitingActionsCount]);
+    }, [waitingActionsCount, userId]);
 
     const clearFailedActions = useCallback(async () => {
         try {
-            await WatermelonWaitingActionService.clearAll();
+            await WatermelonWaitingActionService.deleteMany(failedActions, userId);
             Toast.show({
                 type: 'success',
                 ...TOAST_MESSAGES.SUCCESS.FAILED_ACTIONS_REMOVED
@@ -81,7 +83,7 @@ export const useWaitingActions = () => {
             console.error("Erreur lors de la suppression des actions:", error);
             throw error;
         }
-    }, []);
+    }, [failedActions, userId]);
 
     return {
         waitingActionsCount,
