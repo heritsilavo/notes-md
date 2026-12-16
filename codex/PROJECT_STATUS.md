@@ -6,6 +6,10 @@ Le modèle de partage lecture/modification et de transfert est remplacé côté 
 
 Les essais précédents de permission `edit` décrits dans les sessions 021/023 portent sur l'ancien comportement et ne valident pas ce nouveau modèle. Aucun build, test applicatif ni accès navigateur n'a été effectué dans cette intervention.
 
+## Mise à jour — diagnostic d'échec d'envoi
+
+L'interface confondait toute erreur de la RPC avec un compte destinataire introuvable, car le service renvoyait `null` pour chaque erreur Supabase. Le service affiche maintenant des messages distincts pour une RPC absente (migration non appliquée/schema cache), un compte introuvable, une session absente et les autres erreurs serveur. La dernière confirmation d'état indiquait que la migration `202612160001_note_copy_to_user.sql` n'était pas appliquée en dev ; cet état n'a pas été vérifié dans la base. Le devDebug corrigé a été reconstruit et installé avec conservation des données ; CMake a été réutilisé et non recompilé. Voir [la session 028](sessions/028-note-copy-error.md).
+
 ## Mise à jour du 16 décembre — AUTH-03/AUTH-04
 
 L'APK devDebug a été reconstruit et installé par-dessus l'installation existante de l'émulateur. La restauration de session via Keychain fonctionne sans erreur. Le partage d'une note avec permission `edit` a été vérifié entre les deux comptes dev : le second compte a récupéré une copie locale, l'a modifiée et le propriétaire a constaté la version distante dans l'écran de comparaison. Le problème de récupération provenait d'un filtre `user_id` côté client ; les lectures et mises à jour par `supabase_id` s'appuient désormais sur la RLS. Les détails et limites sont dans la [session 023](sessions/023-auth-keychain-sharing-emulator.md).

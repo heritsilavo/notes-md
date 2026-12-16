@@ -288,7 +288,7 @@ export const RemoteNoteService = {
       return null;
     }
 
-    return typeof data === 'string' && data.length > 0 ? data : null;
+    return data;
   },
 
   /**
@@ -349,15 +349,32 @@ export const RemoteNoteService = {
 
   async copyToUser(supabaseId: string, recipientEmail: string): Promise<string | null> {
     const userId = await this.getAuthenticatedUserId();
-    if (!userId || !supabaseId || !recipientEmail.trim()) return null;
+    if (!userId) throw new Error('Session Supabase absente ou connexion Internet indisponible.');
+    if (!supabaseId) throw new Error('Cette note doit être synchronisée avant l’envoi.');
+    if (!recipientEmail.trim()) throw new Error('Saisis l’adresse e-mail du destinataire.');
     const { data, error } = await supabase.rpc('copy_note_to_user', {
       p_note_supabase_id: supabaseId,
       p_recipient_email: recipientEmail.trim().toLowerCase(),
     } as never);
     if (error) {
-      console.error('Error sending note copy:', error);
-      return null;
+      console.error('Error sending note copy:', error.message, error.code);
+      const message = error.message.toLowerCase();
+      if (error.code === 'PGRST202' || (
+        message.includes('copy_note_to_user') && message.includes('schema cache')
+      )) {
+        throw new Error('La fonction serveur est absente. Applique la migration 202612160001_note_copy_to_user.sql dans Supabase dev.');
+      }
+      if (message.includes('recipient account not found')) {
+        throw new Error('Aucun compte Supabase dev ne correspond à cette adresse e-mail.');
+      }
+      if (message.includes('cannot send a copy to yourself')) {
+        throw new Error('Tu ne peux pas envoyer une copie à ton propre compte.');
+      }
+      if (message.includes('note not found or not owned')) {
+        throw new Error('Cette note n’appartient pas au compte actuellement connecté.');
+      }
+      throw new Error(`Supabase a refusé l’envoi : ${error.message}`);
     }
-    return data;
+    return typeof data === 'string' && data.length > 0 ? data : null;
   },
 };
