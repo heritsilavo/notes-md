@@ -1,5 +1,23 @@
 # État au 13 décembre 2026
 
+## Mise à jour du 16 décembre — envoi de copies de notes
+
+Le modèle de partage lecture/modification et de transfert est remplacé côté code par **Envoyer une copie**. La migration `supabase/migrations/202612160001_note_copy_to_user.sql` clone une note appartenant à l'expéditeur avec de nouveaux identifiants, vérifie l'e-mail du destinataire, rend le destinataire propriétaire du clone et remet les politiques RLS en accès propriétaire uniquement. Les anciennes données `note_shares` sont conservées mais ne donnent plus accès aux notes. La migration est préparée, pas encore appliquée en dev ; il faut l'appliquer manuellement avant les essais. Voir [la session 027](sessions/027-note-copy-to-user.md) et la [décision 008](decisions/008-note-sharing-and-offline.md).
+
+Les essais précédents de permission `edit` décrits dans les sessions 021/023 portent sur l'ancien comportement et ne valident pas ce nouveau modèle. Aucun build, test applicatif ni accès navigateur n'a été effectué dans cette intervention.
+
+## Mise à jour du 16 décembre — AUTH-03/AUTH-04
+
+L'APK devDebug a été reconstruit et installé par-dessus l'installation existante de l'émulateur. La restauration de session via Keychain fonctionne sans erreur. Le partage d'une note avec permission `edit` a été vérifié entre les deux comptes dev : le second compte a récupéré une copie locale, l'a modifiée et le propriétaire a constaté la version distante dans l'écran de comparaison. Le problème de récupération provenait d'un filtre `user_id` côté client ; les lectures et mises à jour par `supabase_id` s'appuient désormais sur la RLS. Les détails et limites sont dans la [session 023](sessions/023-auth-keychain-sharing-emulator.md).
+
+La compilation C++ complète reste bloquée par la limite de chemin Windows dans un en-tête React Native du cache Gradle. L'APK a été assemblé en réutilisant les bibliothèques natives précompilées ; ce résultat ne valide pas une compilation native complète. L'empreinte réelle, le partage en lecture seule, le transfert de propriété, les scénarios hors connexion et la synchronisation UAT/prod restent à vérifier.
+
+Le contrôle des doublons de titre est maintenant limité au propriétaire courant dans l'éditeur et lors de la synchronisation d'une note locale. Les notes locales d'autres comptes et les notes partagées appartenant à quelqu'un d'autre ne bloquent plus la création. Voir la [session 024](sessions/024-note-title-owner-scope.md).
+
+L'action de partage/propriété est masquée dans le menu contextuel tant qu'aucun compte n'est connecté ; voir la [session 025](sessions/025-hide-share-menu-signed-out.md).
+
+La vue liste (`NoteTreeItem`) possède maintenant son propre bouton ⋯ et les mêmes modals d'édition, suppression et partage que la vue cartes. L'action de partage est limitée aux notes synchronisées avec un compte et une connexion Internet. La correction est intégrée dans l'APK devDebug installé après build ; détails dans la [session 026](sessions/026-list-context-menu-debug.md).
+
 La CI de `2182c2c` a échoué au début du build `dev` : Gradle n'a pas pu résoudre une dépendance publique déjà utilisée par le projet. Une seule reprise avec actualisation des dépendances a été ajoutée à ce build. La connexion GitHub disponible refuse la relance de job et la modification de la description de PR (403) ; le nouveau commit déclenche donc une nouvelle CI. Voir [la session 017](sessions/017-ci-dev-dependency-retry.md).
 
 Mise à jour du 14 décembre : la CI de `2dfb72e` a compilé les APK UAT et prod avec succès et a validé la signature de transition. Son statut final est en échec uniquement parce que GitHub a refusé le commentaire automatique sur la PR (403) ; cette étape facultative a été retirée. Le build `dev` a été ajouté à la CI pour couvrir les trois environnements. Le build natif local prod a également réussi. Sur l'émulateur API 37, une roadmap et une étape de test créées dans une installation avec l'ancienne signature sont restées visibles après installation de l'APK avec lignée. Aucun nouveau test sur navigateur ou émulateur n'est prévu : l'utilisateur souhaite désormais effectuer ces vérifications lui-même. Voir [la session 016](sessions/016-ci-comment-and-upgrade.md).
@@ -17,6 +35,10 @@ Les APK release `dev`, `uat` et `prod`, ainsi que l’AAB `prod`, ont été asse
 La migration v5 vers v6 a été vérifiée avec WatermelonDB sur l’émulateur Android dans l’installation isolée `com.notemd.uat`. La base v5 contenait une note avec identifiants local et distant distincts et une opération en attente. Après lancement, redémarrage et lecture de SQLite avec son journal WAL, la base était en v6, son intégrité était correcte et les deux enregistrements étaient conservés. Sur cette même installation, un cycle de dépendances a été refusé, une étape dépendante a été bloquée avant son prérequis, puis la suppression de ce prérequis a nettoyé la référence et permis le démarrage de l’étape. L’état a persisté après redémarrage. Voir [la session 009](sessions/009-android-migration-dependencies.md).
 
 Les roadmaps permettent la modification et la suppression des étapes. Les prérequis sont enregistrés dans `dependencies`, validés contre les cycles et vérifiés avant de commencer une étape. Les anciennes étapes sans graphe conservent leur ordre implicite. Les branches et jonctions sont tracées entre les cartes mesurées. Les fenêtres Roadmap de saisie et de confirmation sont personnalisées. Les huit tests Roadmap passent. Un APK devDebug a été installé sur émulateur avec réutilisation des bibliothèques natives. Une roadmap temporaire a confirmé la jonction et le blocage du démarrage avant achèvement des prérequis, puis a été supprimée.
+
+AUTH-03 ajoute le stockage Keychain/Android Keystore de la session Supabase avec migration depuis AsyncStorage, ainsi qu'un verrou biométrique facultatif au redémarrage. La restauration de session a été validée sur l'émulateur avec un APK reconstruit ; l'activation et l'utilisation d'une empreinte configurée restent à vérifier. Voir [la décision 007](decisions/007-biometric-session.md), [la session 020](sessions/020-auth-biometric.md) et la [session 023](sessions/023-auth-keychain-sharing-emulator.md).
+
+Les lectures distantes AUTH-04 restent protégées par session/RLS ; le mode local hors connexion et la file d'écritures restent en place. Le partage lecture/modification et le transfert précédemment décrits ci-dessous sont remplacés par l'envoi d'une copie indépendante. La migration de remplacement reste à appliquer et valider en dev ; voir la mise à jour du 16 décembre en tête de ce document.
 
 L’APK devDebug de la refonte précédente a été installé et parcouru sur émulateur selon la passation de décembre. Le build réutilisait les bibliothèques natives déjà compilées. Le compte rendu 006 décrit un état antérieur à cette installation.
 

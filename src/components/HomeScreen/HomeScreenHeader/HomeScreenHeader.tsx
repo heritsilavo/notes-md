@@ -8,10 +8,8 @@ import { useRef } from "react";
 import { Menu } from 'react-native-paper';
 import { ThemeColor } from "../../../constants/colors";
 import { useRefreshWaitingList } from "../HomeScreen";
-import { useNavigation } from "@react-navigation/native";
 import { EnumRouteNames } from "../../../types/enum-route-names";
 import { useConnectionState } from "../../../../App";
-import { WatermelonRoadmapService } from "../../../services/watermelon-roadmap-service";
 import { useAuth } from "../../../contexts/AuthContext";
 
 type HomeScreenHeaderProps = {
@@ -37,7 +35,6 @@ export default function HomeScreenHeader( { searchKeyword, setSearchKeyword , na
         closeMenu();
     }
 
-    const router = useNavigation();
     const handleClickActionsEnAttentes = () => {
         navigation.navigate(EnumRouteNames.WAITING_ACTIONS);
         closeMenu();

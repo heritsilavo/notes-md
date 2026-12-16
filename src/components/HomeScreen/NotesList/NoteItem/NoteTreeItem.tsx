@@ -1,21 +1,45 @@
-import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { NoteDTO } from "../../../../types/model/note";
-import { useNavigation, NavigationProp, ParamListBase } from "@react-navigation/native";
-import Icon from "react-native-vector-icons/MaterialIcons";
-import { EnumRouteNames } from "../../../../types/enum-route-names";
-import { getNoteColors } from "../../../../functions/NotesItem/get-note-color";
-import { ThemeColor } from "../../../../constants/colors";
+import React, { useState } from 'react';
+import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Portal } from 'react-native-paper';
+import { NoteDTO } from '../../../../types/model/note';
+import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialIcons';
+import { EnumRouteNames } from '../../../../types/enum-route-names';
+import { getNoteColors } from '../../../../functions/NotesItem/get-note-color';
+import { ThemeColor } from '../../../../constants/colors';
+import ContextualMenuModal from './Modals/ContextualMenuModal';
+import ConfirmDeleteModal from './Modals/ConfirmDeleteModal';
+import ShareNoteModal from './Modals/ShareNoteModal';
+import { useAuth } from '../../../../contexts/AuthContext';
+import { useConnectionState } from '../../../../../App';
+import Toast from 'react-native-toast-message';
+import { RemoteNoteService } from '../../../../services/remote-notes-services';
+import { WatermelonNoteService } from '../../../../services/watermelon-notes-service';
+import { useRefreshNote } from '../../HomeScreen';
+import { WaitingActionDTO } from '../../../../types/model/waiting-action';
+import { generateRandomId } from '../../../../services/generate-id';
+import { WatermelonWaitingActionService } from '../../../../services/watermelon-waiting-action-service';
+
+type NoteTreeItemData = NoteDTO & { enfantNotes?: NoteTreeItemData[] };
 
 type NoteTreeItemProps = {
-  item: NoteDTO & { enfantNotes?: NoteDTO[] };
+  item: NoteTreeItemData;
   index: number;
 };
 
-export const NoteTreeItem: React.FC<NoteTreeItemProps> = ({ item, index }) => {
+export const NoteTreeItem: React.FC<NoteTreeItemProps> = ({ item }) => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [expanded, setExpanded] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [shareVisible, setShareVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
   const { backgroundColor, textColor } = getNoteColors(item.typenote);
+  const { user } = useAuth();
+  const connectionState = useConnectionState();
+  const refreshNote = useRefreshNote();
+  const canShare = !!user && !!item.supabase_id && item.synced &&
+    !!connectionState?.isConnected && !!connectionState.isInternetReachable;
 
   const handlePress = () => {
     navigation.navigate(EnumRouteNames.NOTE_EDITOR, {
@@ -25,63 +49,151 @@ export const NoteTreeItem: React.FC<NoteTreeItemProps> = ({ item, index }) => {
     });
   };
 
+  const handleEdit = () => {
+    setMenuVisible(false);
+    navigation.navigate(EnumRouteNames.NOTE_EDITOR, {
+      note: item,
+      isEditing: true,
+      isExistingNote: true,
+    });
+  };
+
+  const confirmDelete = async () => {
+    setBusy(true);
+    try {
+      if (connectionState?.isConnected && connectionState.isInternetReachable && user && item.synced && item.supabase_id) {
+        const deleted = await RemoteNoteService.delete(item.supabase_id);
+        if (!deleted) throw new Error('La suppression distante a échoué.');
+      } else if (item.synced && item.supabase_id) {
+        const pendingDelete: WaitingActionDTO = {
+          id: generateRandomId(),
+          type_action: 'DELETE',
+          note: { id: item.id, before: item, after: item, changes: {} },
+          time: new Date().toISOString(),
+        };
+        await WatermelonWaitingActionService.createWaitingAction(pendingDelete);
+      }
+      await WatermelonNoteService.delete(item.id);
+      setDeleteVisible(false);
+      refreshNote();
+      Toast.show({ type: 'success', text1: 'Note supprimée', text2: 'La note a été supprimée.' });
+    } catch (error) {
+      Toast.show({ type: 'error', text1: 'Erreur de suppression', text2: error instanceof Error ? error.message : 'Réessaie plus tard.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendCopy = async (email: string) => {
+    if (!canShare || !item.supabase_id) return;
+    try {
+      setBusy(true);
+      const copiedNoteId = await RemoteNoteService.copyToUser(item.supabase_id, email);
+      if (!copiedNoteId) throw new Error('Compte destinataire introuvable ou envoi refusé.');
+      setShareVisible(false);
+      Toast.show({ type: 'success', text1: 'Copie envoyée', text2: 'Le destinataire recevra une note indépendante.' });
+    } catch (error) {
+      Toast.show({ type: 'error', text1: 'Envoi impossible', text2: error instanceof Error ? error.message : 'Réessaie plus tard.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const hasChildren = item.enfantNotes && item.enfantNotes.length > 0;
 
   return (
     <View>
       <View style={styles.rowWrap}>
         <View style={[styles.hierarchyBar, { backgroundColor: ThemeColor.primary, opacity: 0.18 }]} />
-        <View style={[styles.row, { backgroundColor, borderColor: ThemeColor.primary + '22', shadowColor: ThemeColor.primary + '33' }]}> 
+        <View style={[styles.row, { backgroundColor, borderColor: ThemeColor.primary + '22', shadowColor: ThemeColor.primary + '33' }]}>
           {hasChildren ? (
-            <TouchableOpacity onPress={() => setExpanded((v) => !v)} style={styles.arrowButton}>
-              <Icon name={expanded ? "expand-more" : "chevron-right"} size={26} color={ThemeColor.primary} />
+            <TouchableOpacity onPress={() => setExpanded(value => !value)} style={styles.arrowButton}>
+              <Icon name={expanded ? 'expand-more' : 'chevron-right'} size={26} color={ThemeColor.primary} />
             </TouchableOpacity>
           ) : (
             <View style={styles.arrowPlaceholder} />
           )}
           <TouchableOpacity
-            style={[styles.noteButton, { backgroundColor: backgroundColor, borderColor: ThemeColor.primary + '22' }]}
+            style={[styles.noteButton, { backgroundColor, borderColor: ThemeColor.primary + '22' }]}
             onPress={handlePress}
             activeOpacity={0.7}
           >
             <Text style={[styles.noteTitle, { color: textColor }]} numberOfLines={1}>{item.nom_note}</Text>
             {Array.isArray(item.categorie) && item.categorie.length > 0 && (
               <View style={styles.categoriesContainer}>
-                {item.categorie.map((cat, idx) => (
-                  <Text key={cat + idx} style={styles.categoryBadge}>{cat}</Text>
+                {item.categorie.map((category, index) => (
+                  <Text key={`${category}${index}`} style={styles.categoryBadge}>{category}</Text>
                 ))}
               </View>
             )}
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.optionsButton}
+            onPress={() => setMenuVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Options de la note"
+            hitSlop={8}
+          >
+            <Text style={styles.optionsText}>⋯</Text>
+          </TouchableOpacity>
         </View>
       </View>
+
       {expanded && hasChildren && (
         <View style={styles.childrenContainer}>
-          {item.enfantNotes!.map((child, idx) => (
-            <NoteTreeItem key={child.id} item={child} index={idx} />
+          {item.enfantNotes!.map((child, index) => (
+            <NoteTreeItem key={child.id} item={child} index={index} />
           ))}
         </View>
       )}
+
+      <Portal>
+        <ContextualMenuModal
+          visible={menuVisible}
+          hideDialog={() => setMenuVisible(false)}
+          handleEditNote={handleEdit}
+          handleDeleteNote={() => {
+            setMenuVisible(false);
+            setDeleteVisible(true);
+          }}
+          handleShareNote={() => {
+            setMenuVisible(false);
+            setShareVisible(true);
+          }}
+          canShare={canShare}
+        />
+        <ConfirmDeleteModal
+          deleteVisible={deleteVisible}
+          hideDeleteDialog={() => setDeleteVisible(false)}
+          confirmDelete={confirmDelete}
+        />
+        <ShareNoteModal
+          visible={shareVisible}
+          busy={busy}
+          onDismiss={() => setShareVisible(false)}
+          onSendCopy={handleSendCopy}
+        />
+      </Portal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   rowWrap: {
-    flexDirection: "row",
-    alignItems: "stretch",
+    flexDirection: 'row',
+    alignItems: 'stretch',
   },
   hierarchyBar: {
     width: 4,
     borderRadius: 2,
     marginRight: 8,
     marginVertical: 4,
-    alignSelf: "stretch",
+    alignSelf: 'stretch',
   },
   row: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 0,
     borderRadius: 8,
@@ -108,12 +220,23 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 6,
-    justifyContent: "center",
+    justifyContent: 'center',
     borderWidth: 1,
+  },
+  optionsButton: {
+    width: 42,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionsText: {
+    color: ThemeColor.primary,
+    fontSize: 26,
+    lineHeight: 30,
   },
   noteTitle: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: 0.1,
     marginBottom: 2,
   },
@@ -124,7 +247,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   categoryBadge: {
-    backgroundColor: "#E0E7FF",
+    backgroundColor: '#E0E7FF',
     color: '#1A365D',
     fontSize: 11,
     fontWeight: '700',

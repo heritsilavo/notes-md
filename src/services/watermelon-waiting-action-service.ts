@@ -1,13 +1,11 @@
 import { database } from '../database/index';
 import WaitingActionModel from '../models/WaitingActionModel';
-import { NoteDTO } from '../types/model/note';
 import { Q } from '@nozbe/watermelondb';
 import { WaitingActionDTO } from '../types/model/waiting-action';
 import { RemoteNoteService } from './remote-notes-services';
 import { WatermelonNoteService } from './watermelon-notes-service';
 import { connectionService } from './conneciont-service';
 import { generateRandomId } from './generate-id';
-import Toast from 'react-native-toast-message';
 
 
 export const WatermelonWaitingActionService = {
@@ -81,6 +79,9 @@ export const WatermelonWaitingActionService = {
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
 
     try {
+      if (!(await connectionService.isConnected()) || !(await RemoteNoteService.getAuthenticatedUserId())) {
+        return false;
+      }
       const action = await waitingActionsCollection.find(id);
 
       if (!action) {
@@ -100,7 +101,8 @@ export const WatermelonWaitingActionService = {
 
             if (!newNote.supabase_id) throw new Error("NO SUPABASE ID PRESENT IN NOTE FROM WAITING ACTION")
 
-            await RemoteNoteService.create(newNote);
+            const createdRemoteNote = await RemoteNoteService.create(newNote);
+            if (!createdRemoteNote) throw new Error('Remote CREATE failed');
             await WatermelonNoteService.update(action.note.after.id, {
               synced: true,
               date_sync: (new Date()).toISOString(),
@@ -161,7 +163,8 @@ export const WatermelonWaitingActionService = {
               failedActions.push(action.id);
               continue;
             }
-            await RemoteNoteService.create(newNote);
+            const createdRemoteNote = await RemoteNoteService.create(newNote);
+            if (!createdRemoteNote) throw new Error('Remote CREATE failed');
             await WatermelonNoteService.update(action.note.after.id, {
               synced: true,
               date_sync: (new Date()).toISOString(),
@@ -183,7 +186,8 @@ export const WatermelonWaitingActionService = {
               failureCauses.push(`Remote note with supabase_id ${supabaseId} not found`);
               continue;
             }
-            await RemoteNoteService.update(supabaseId, updatedNote);
+            const updatedRemoteNote = await RemoteNoteService.update(supabaseId, updatedNote);
+            if (!updatedRemoteNote) throw new Error('Remote UPDATE failed');
             await WatermelonNoteService.update(action.note.after.id, {
               synced: true,
               date_sync: (new Date()).toISOString(),
@@ -201,7 +205,7 @@ export const WatermelonWaitingActionService = {
               continue;
             }
             if (!(await connectionService.isConnected())) throw new Error("NOT COPNNECTED !!")
-            await RemoteNoteService.delete(noteToDelete.supabase_id);
+            if (!(await RemoteNoteService.delete(noteToDelete.supabase_id))) throw new Error('Remote DELETE failed');
             applied++;
             break;
         }

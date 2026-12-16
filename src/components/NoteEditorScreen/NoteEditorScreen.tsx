@@ -141,18 +141,24 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
       const canSync = isConnected && !!user;
       console.log("Can synchronize:", canSync);
 
-      // Check for existing note with same title
-      const createdNotes = await WatermelonNoteService.getAll();
-      if (canSync) {
-        const remoteNotes = await RemoteNoteService.getAll();
-        createdNotes.push(...remoteNotes);
-      }
-
-      const existingNote = createdNotes.find(n =>
-        n.status !== "deleted" && n.nom_note === noteTitle
+      // Un titre n'est unique que dans l'espace de son propriétaire.
+      const localNotes = await WatermelonNoteService.getAll();
+      const ownerId = user?.id ?? '';
+      const existingLocalNote = localNotes.find(n =>
+        n.user_id === ownerId && n.status !== 'deleted' && n.nom_note === noteTitle
       );
 
-      if (existingNote) {
+      let existingRemoteNote: NoteDTO | undefined;
+      if (canSync) {
+        const remoteNotes = await RemoteNoteService.getAll();
+        // La RLS ne retourne que les notes appartenant au compte courant.
+        // d'une nouvelle note appartenant au compte courant.
+        existingRemoteNote = remoteNotes.find(n =>
+          n.user_id === ownerId && n.status !== 'deleted' && n.nom_note === noteTitle
+        );
+      }
+
+      if (existingLocalNote || existingRemoteNote) {
         showToast('error', 'Error', 'A note with this title already exists. Please choose a different title.');
         console.warn("A note with this title already exists. Please choose a different title.");
         return;

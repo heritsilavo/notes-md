@@ -3,9 +3,11 @@ import { decrypt, encrypt } from './crypto-js';
 import { generateRandomId } from './generate-id';
 import { supabase } from './supabase';
 import Toast from 'react-native-toast-message';
+import { connectionService } from './conneciont-service';
 
 export const RemoteNoteService = {
   async getAuthenticatedUserId(): Promise<string | null> {
+    if (!(await connectionService.isConnected())) return null;
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return null;
     return user.id;
@@ -21,7 +23,6 @@ export const RemoteNoteService = {
     const { data, error }: { data: NoteDTO[], error: any } = await supabase
       .from('notes')
       .select('*')
-      .eq('user_id', userId)
       .neq('status', 'deleted')
       .order('date_modification', { ascending: true });
 
@@ -78,7 +79,6 @@ export const RemoteNoteService = {
       .from('notes')
       .select('*')
       .eq('supabase_id', supabaseId)
-      .eq('user_id', userId)
       .single();
 
     if (error) {
@@ -116,7 +116,6 @@ export const RemoteNoteService = {
       .from('notes')
       .update(cryptedUpdate)
       .eq('supabase_id', supabaseId)
-      .eq('user_id', userId)
       .select()
       .single();
 
@@ -289,7 +288,7 @@ export const RemoteNoteService = {
       return null;
     }
 
-    return data;
+    return typeof data === 'string' && data.length > 0 ? data : null;
   },
 
   /**
@@ -346,5 +345,19 @@ export const RemoteNoteService = {
       return a
     })
     return decryptedData;
-  }
+  },
+
+  async copyToUser(supabaseId: string, recipientEmail: string): Promise<string | null> {
+    const userId = await this.getAuthenticatedUserId();
+    if (!userId || !supabaseId || !recipientEmail.trim()) return null;
+    const { data, error } = await supabase.rpc('copy_note_to_user', {
+      p_note_supabase_id: supabaseId,
+      p_recipient_email: recipientEmail.trim().toLowerCase(),
+    } as never);
+    if (error) {
+      console.error('Error sending note copy:', error);
+      return null;
+    }
+    return data;
+  },
 };

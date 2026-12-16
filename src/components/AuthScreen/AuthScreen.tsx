@@ -7,7 +7,7 @@ import { WatermelonNoteService } from '../../services/watermelon-notes-service';
 
 export default function AuthScreen() {
   const navigation = useNavigation<any>();
-  const { user, signIn, signUp, signOut } = useAuth();
+  const { user, signIn, signUp, signOut, biometricAvailable, biometricEnabled, enableBiometric, authenticateBiometric, disableBiometric } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -72,6 +72,44 @@ export default function AuthScreen() {
     }
   };
 
+  const handleEnableBiometric = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await enableBiometric();
+      setMessage('Déverrouillage par empreinte activé.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Impossible d’activer l’empreinte.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAuthenticateBiometric = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await authenticateBiometric();
+      setMessage('Identité confirmée par empreinte.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Échec de l’authentification biométrique.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDisableBiometric = async () => {
+    setBusy(true);
+    try {
+      await disableBiometric();
+      setMessage('Déverrouillage par empreinte désactivé.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Impossible de désactiver l’empreinte.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -93,6 +131,22 @@ export default function AuthScreen() {
                     <Text style={styles.primaryButtonText}>Associer mes notes locales</Text>
                   </TouchableOpacity>
                 </>
+              )}
+              {biometricAvailable && (
+                biometricEnabled ? (
+                  <>
+                    <TouchableOpacity style={styles.primaryButton} onPress={handleAuthenticateBiometric} disabled={busy}>
+                      <Text style={styles.primaryButtonText}>Déverrouiller avec l’empreinte</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleDisableBiometric} disabled={busy}>
+                      <Text style={styles.link}>Désactiver l’empreinte</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <TouchableOpacity style={styles.primaryButton} onPress={handleEnableBiometric} disabled={busy}>
+                    <Text style={styles.primaryButtonText}>Activer l’empreinte</Text>
+                  </TouchableOpacity>
+                )
               )}
               <TouchableOpacity style={styles.secondaryButton} onPress={handleSignOut} disabled={busy}>
                 <Text style={styles.secondaryButtonText}>Se déconnecter</Text>

@@ -1,6 +1,6 @@
 import 'react-native-get-random-values';
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, useColorScheme, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { EnumRouteNames } from './src/types/enum-route-names';
@@ -18,9 +18,34 @@ import RoadmapCreateScreen from './src/components/RoadmapCreateScreen/RoadmapCre
 import RoadmapDetailScreen from './src/components/RoadmapDetailScreen/RoadmapDetailScreen';
 import { AuthProvider } from './src/contexts/AuthContext';
 import AuthScreen from './src/components/AuthScreen/AuthScreen';
+import BiometricLockScreen from './src/components/AuthScreen/BiometricLockScreen';
+import { useAuth } from './src/contexts/AuthContext';
 
 const Stack = createNativeStackNavigator();
 const ConnectionStateContext = createContext<NetInfoState | null>(null)
+
+function AuthenticatedApp() {
+  const { loading, biometricLocked } = useAuth();
+  if (loading) {
+    return <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator color="#0A2540" /></View>;
+  }
+  if (biometricLocked) return <BiometricLockScreen />;
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }} initialRouteName={EnumRouteNames.HOME}>
+        <Stack.Screen name={EnumRouteNames.HOME} component={HomeScreen} />
+        <Stack.Screen name={EnumRouteNames.NOTE_EDITOR} component={NoteEditorScreen} />
+        <Stack.Screen name={EnumRouteNames.WAITING_ACTIONS} component={WaitingActionListScreen} />
+        <Stack.Screen name={EnumRouteNames.COMPARE_NOTE_SCREEN} component={CompareNoteScreen} />
+        <Stack.Screen name={EnumRouteNames.ROADMAP_LIST} component={RoadmapListScreen} />
+        <Stack.Screen name={EnumRouteNames.ROADMAP_CREATE} component={RoadmapCreateScreen} />
+        <Stack.Screen name={EnumRouteNames.ROADMAP_DETAIL} component={RoadmapDetailScreen} />
+        <Stack.Screen name={EnumRouteNames.AUTH} component={AuthScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
 
 function App(): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
@@ -42,24 +67,7 @@ function App(): React.JSX.Element {
       <AuthProvider>
         <Provider>
           <DatabaseProvider database={database}>
-            <NavigationContainer>
-            <Stack.Navigator
-              id={undefined}
-              screenOptions={{
-                headerShown: false
-              }}
-              initialRouteName={EnumRouteNames.HOME}
-            >
-              <Stack.Screen name={EnumRouteNames.HOME} component={HomeScreen} />
-              <Stack.Screen name={EnumRouteNames.NOTE_EDITOR} component={NoteEditorScreen} />
-              <Stack.Screen name={EnumRouteNames.WAITING_ACTIONS} component={WaitingActionListScreen} />
-              <Stack.Screen name={EnumRouteNames.COMPARE_NOTE_SCREEN} component={CompareNoteScreen} />
-              <Stack.Screen name={EnumRouteNames.ROADMAP_LIST} component={RoadmapListScreen} />
-              <Stack.Screen name={EnumRouteNames.ROADMAP_CREATE} component={RoadmapCreateScreen} />
-              <Stack.Screen name={EnumRouteNames.ROADMAP_DETAIL} component={RoadmapDetailScreen} />
-              <Stack.Screen name={EnumRouteNames.AUTH} component={AuthScreen} />
-            </Stack.Navigator>
-            </NavigationContainer>
+            <AuthenticatedApp />
             <Toast />
           </DatabaseProvider>
         </Provider>

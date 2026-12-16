@@ -3,7 +3,7 @@ import Toast from "react-native-toast-message";
 import { WatermelonNoteService } from "../../services/watermelon-notes-service";
 import { WatermelonWaitingActionService } from "../../services/watermelon-waiting-action-service";
 import { NoteDTO } from "../../types/model/note";
-import { RemoteNoteService } from "../../services/remote-notes-services";
+import { useAuth } from "../../contexts/AuthContext";
 
 const TOAST_MESSAGES = {
     SUCCESS: {
@@ -96,6 +96,7 @@ export const useWaitingActions = () => {
 export const useNotes = () => {
     const [notes, setNotes] = useState<NoteDTO[]>([]);
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const { user } = useAuth();
 
     const refreshNoteList = useCallback(async () => {
         setIsRefreshing(true);
@@ -105,7 +106,11 @@ export const useNotes = () => {
             const fetchedNotes = await WatermelonNoteService.getAll();
             console.log("Notes récupérées depuis WatermelonDB:", fetchedNotes);
 
-            setNotes(fetchedNotes || []);
+            const visibleNotes = (fetchedNotes || []).filter(note => {
+                if (!user) return !note.synced || !note.supabase_id;
+                return !note.user_id || note.user_id === user.id || note.user_id === 'default-user-123';
+            });
+            setNotes(visibleNotes);
         } catch (error) {
             console.error("Erreur lors de la récupération des notes:", error);
             Toast.show({
@@ -116,7 +121,7 @@ export const useNotes = () => {
         } finally {
             setIsRefreshing(false);
         }
-    }, []);
+    }, [user]);
 
     return {
         notes,

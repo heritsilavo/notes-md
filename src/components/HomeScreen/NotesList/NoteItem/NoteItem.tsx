@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { NoteDTO } from "../../../../types/model/note";
 import { getNoteColors } from "../../../../functions/NotesItem/get-note-color";
 import { truncateContent } from "../../../../functions/NotesItem/truncate-content";
@@ -13,16 +13,20 @@ import { generateRandomId } from "../../../../services/generate-id";
 import { WatermelonNoteService } from "../../../../services/watermelon-notes-service";
 import { useRefreshNote } from "../../HomeScreen";
 import { useState } from "react";
-import { Button, Dialog, Paragraph, Portal } from "react-native-paper";
+import { Portal } from "react-native-paper";
 import ContextualMenuModal from "./Modals/ContextualMenuModal";
 import ConfirmDeleteModal from "./Modals/ConfirmDeleteModal";
 import { WaitingActionDTO } from "../../../../types/model/waiting-action";
 import { WatermelonWaitingActionService } from "../../../../services/watermelon-waiting-action-service";
+import ShareNoteModal from './Modals/ShareNoteModal';
+import { useAuth } from '../../../../contexts/AuthContext';
+import { useConnectionState } from '../../../../../App';
 
 const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
     const [syncinng, setSyncing] = useState(false);
     const [visible, setVisible] = useState(false);
     const [deleteVisible, setDeleteVisible] = useState(false);
+    const [shareVisible, setShareVisible] = useState(false);
 
     const { backgroundColor, textColor } = getNoteColors(item.typenote);
     console.log("COLORS", backgroundColor, textColor);
@@ -31,6 +35,10 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
     const navigation = useNavigation<NavigationProp<ParamListBase>>();
 
     const refReshNote = useRefreshNote();
+    const { user } = useAuth();
+    const connectionState = useConnectionState();
+    const canShare = !!user && !!item.supabase_id && item.synced &&
+        !!connectionState?.isConnected && !!connectionState.isInternetReachable;
 
     const handlePress = () => {
         navigation.navigate(EnumRouteNames.NOTE_EDITOR, {
@@ -57,11 +65,19 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
             return;
         }
 
+        if (!user) {
+            Toast.show({ type: 'error', text1: 'Connexion requise', text2: 'Connecte-toi pour synchroniser une note.' });
+            return;
+        }
+
         setSyncing(true);
         const remoteNotes = await RemoteNoteService.getAll();
-        const existingNote = remoteNotes.find(note => note.nom_note === item.nom_note);
+        const existingNote = remoteNotes.find(note =>
+            note.user_id === user.id && note.status !== 'deleted' && note.nom_note === item.nom_note
+        );
 
         if (existingNote) {
+            setSyncing(false);
             //TODO: Gérer le cas où la note existe déjà sur le serveur
             Toast.show({
                 type: 'info',
@@ -101,7 +117,7 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
             await WatermelonNoteService.update(item.id, {
                 synced: true,
                 date_sync: item.date_sync,
-                supabase_id: item.supabase_id,
+                supabase_id: createdNote.supabase_id,
             });
             refReshNote(); // Rafraîchir la liste des notes
 
@@ -113,6 +129,8 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
                 visibilityTime: 3000,
                 autoHide: true,
             });
+        } else {
+            Toast.show({ type: 'error', text1: 'Synchronisation impossible', text2: 'La note distante n’a pas été créée.' });
         }
         setSyncing(false);
     }
@@ -120,7 +138,7 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
     const confirmDelete = async () => {
         try {
             const isConnected = await connectionService.isConnected();
-            if (isConnected && item.synced && item.supabase_id) {
+            if (isConnected && user && item.synced && item.supabase_id) {
                 // Si connecté, supprimer la note du serveur
                 await RemoteNoteService.delete(item.supabase_id);
             } else if (!isConnected && item.synced) {
@@ -181,9 +199,37 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
         });
     };
 
+    const handleSendCopy = async (email: string) => {
+        if (!user || !item.supabase_id) {
+            Toast.show({ type: 'error', text1: 'Envoi indisponible', text2: 'La note doit être synchronisée avec un compte connecté.' });
+            return;
+        }
+        try {
+            setSyncing(true);
+            const copiedNoteId = await RemoteNoteService.copyToUser(item.supabase_id, email);
+            if (!copiedNoteId) throw new Error('Compte destinataire introuvable ou envoi refusé.');
+            Toast.show({ type: 'success', text1: 'Copie envoyée', text2: 'Le destinataire recevra une note indépendante.' });
+            setShareVisible(false);
+        } catch (error) {
+            Toast.show({ type: 'error', text1: 'Envoi impossible', text2: error instanceof Error ? error.message : 'Réessaie plus tard.' });
+        } finally {
+            setSyncing(false);
+        }
+    };
+
     return (
         <>
-            <TouchableOpacity style={[styles.noteContainer, { backgroundColor }]} activeOpacity={0.8} onLongPress={() => setVisible(true)} onPress={handlePress}>
+            <Pressable
+                style={({ pressed }) => [
+                    styles.noteContainer,
+                    { backgroundColor, opacity: pressed ? 0.86 : 1 },
+                ]}
+                accessible
+                accessibilityRole="button"
+                delayLongPress={450}
+                onLongPress={() => setVisible(true)}
+                onPress={handlePress}
+            >
                 <View style={styles.noteHeader}>
                     <TouchableOpacity onPress={!item.synced ? handleSyncPress : () => { }} style={styles.syncContainer}>
                         {syncinng ? (
@@ -196,6 +242,14 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
                             <CloudCheckCircleIcon width={24} height={24} fill={textColor} />
                         )}
                     </TouchableOpacity>
+                    <Pressable
+                        style={styles.optionsButton}
+                        accessibilityRole="button"
+                        accessibilityLabel="Options de la note"
+                        onPress={() => setVisible(true)}
+                    >
+                        <Text style={[styles.optionsText, { color: textColor }]}>⋯</Text>
+                    </Pressable>
                 </View>
 
                 {/* Titre de la note */}
@@ -216,7 +270,7 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
                     </Text>
                 </View>
 
-            </TouchableOpacity>
+            </Pressable>
 
             {/** Modals */}
             <Portal>
@@ -228,12 +282,24 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
                         setVisible(false);
                         setDeleteVisible(true);
                     }}
+                    handleShareNote={() => {
+                        setVisible(false);
+                        setShareVisible(true);
+                    }}
+                    canShare={canShare}
                 />
 
                 <ConfirmDeleteModal
                     deleteVisible={deleteVisible}
                     hideDeleteDialog={() => setDeleteVisible(false)}
                     confirmDelete={confirmDelete}
+                />
+
+                <ShareNoteModal
+                    visible={shareVisible}
+                    busy={syncinng}
+                    onDismiss={() => setShareVisible(false)}
+                    onSendCopy={handleSendCopy}
                 />
             </Portal>
         </>
@@ -276,7 +342,7 @@ const styles = StyleSheet.create({
     },
     noteHeader: {
         flexDirection: 'row',
-        justifyContent: 'flex-end',
+        justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 4,
         height: 24,
@@ -284,6 +350,16 @@ const styles = StyleSheet.create({
     },
     syncContainer: {
         alignItems: 'center',
+    },
+    optionsButton: {
+        minWidth: 40,
+        minHeight: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    optionsText: {
+        fontSize: 26,
+        lineHeight: 30,
     },
     syncIcon: {
         width: 20,

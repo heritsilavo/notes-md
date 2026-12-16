@@ -1,4 +1,4 @@
-import React, { use, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View, StyleSheet } from "react-native";
 import { Portal } from 'react-native-paper';
 import { NavigationProp, ParamListBase, RouteProp, useFocusEffect } from "@react-navigation/native";
@@ -50,7 +50,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
   const initialized = useRef(false);
 
   // Custom hooks
-  const { notes, isRefreshing, refreshNoteList } = useNotes();
+  const { notes, refreshNoteList } = useNotes();
   const {
     waitingActionsCount,
     failedActions,
@@ -88,14 +88,25 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
 
   const getAllNewOnlineNotesAndCreate = useCallback(async () => {
     if (!user) return;
+    if (!(await connectionService.isConnected())) {
+      Toast.show({ type: 'error', text1: 'Hors connexion', text2: 'Connecte-toi à Internet pour récupérer les notes en ligne.' });
+      return;
+    }
     try {
       setIsLoading(true);
       const localeNotes = await WatermelonNoteService.getAll();
-      const localeNoteTitles = localeNotes.map(note => note.nom_note);
-      const newOnlineNotes = await (await RemoteNoteService.getAll()).filter(note => (!localeNoteTitles.includes(note.nom_note) || !note.id));
+      const localSupabaseIds = new Set(
+        localeNotes
+          .filter(note => note.user_id === user.id && note.supabase_id)
+          .map(note => note.supabase_id),
+      );
+      const newOnlineNotes = (await RemoteNoteService.getAll()).filter(
+        note => note.supabase_id && !localSupabaseIds.has(note.supabase_id),
+      );
       for (const note of newOnlineNotes) {
         const newLocaleNote = await WatermelonNoteService.create({
           ...note,
+          user_id: user.id,
           synced: true,
           status: 'synced',
           date_sync: new Date().toISOString(),
@@ -135,7 +146,7 @@ export default function HomeScreen({ route, navigation }: HomeScreenProps) {
       })
 
     }
-  }, [connectionState, refreshVerifWaitingAction, user])
+  }, [checkWaitingActions, connectionState, refreshVerifWaitingAction, user])
 
   // Refresh when screen comes into focus and shouldRefreshNote is true
   useFocusEffect(

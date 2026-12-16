@@ -8,9 +8,11 @@ type ContextualMenuModalProps = {
     hideDialog: () => void;
     handleEditNote: () => void;
     handleDeleteNote: () => void;
+    handleShareNote: () => void;
+    canShare: boolean;
 };
 
-export default function ContextualMenuModal( {handleDeleteNote, handleEditNote, hideDialog, visible }: ContextualMenuModalProps ) {
+export default function ContextualMenuModal( {handleDeleteNote, handleEditNote, handleShareNote, canShare, hideDialog, visible }: ContextualMenuModalProps ) {
 
     return (
         <Dialog visible={visible} onDismiss={hideDialog} style={styles.dialog}>
@@ -34,6 +36,15 @@ export default function ContextualMenuModal( {handleDeleteNote, handleEditNote, 
                     >
                         <Text style={styles.deleteButtonText}> Supprimer</Text>
                     </TouchableOpacity>
+
+                    {canShare && (
+                        <TouchableOpacity
+                            style={[styles.dialogButton, styles.shareButton]}
+                            onPress={handleShareNote}
+                        >
+                            <Text style={styles.shareButtonText}>Envoyer une copie</Text>
+                        </TouchableOpacity>
+                    )}
                     
                     <TouchableOpacity 
                         style={[styles.dialogButton, styles.cancelButton]} 
@@ -109,6 +120,14 @@ const styles = StyleSheet.create({
     },
     deleteButtonText: {
         color: '#EF4444',
+        fontSize: 16,
+        fontWeight: '800',
+    },
+    shareButton: {
+        backgroundColor: '#E8F0F8',
+    },
+    shareButtonText: {
+        color: ThemeColor.primary,
         fontSize: 16,
         fontWeight: '800',
     },
