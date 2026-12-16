@@ -6,4 +6,4 @@ L'empreinte est facultative. Lorsqu'elle est activée depuis l'écran Compte, un
 
 Le mode local reste disponible sans session. La biométrie ne transmet aucune donnée à Supabase et aucun mot de passe n'est enregistré par NoteMD.
 
-Le fonctionnement de l'empreinte a été confirmé par l'utilisateur en production. Le nouveau parcours de repli par mot de passe doit encore être vérifié dans un build Android avant publication ; iOS reste à vérifier lors de la préparation de cette plateforme.
+L'utilisateur confirme que l'empreinte et le repli par mot de passe sont validés en UAT et en production. iOS reste à vérifier lors de la préparation de cette plateforme.

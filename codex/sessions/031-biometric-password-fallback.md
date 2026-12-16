@@ -28,9 +28,8 @@ Corriger le bouton « Utiliser le mot de passe », qui déconnectait l'utilisate
 - `git diff --check` : propre.
 - Aucun test automatisé, build, navigateur ou émulateur n'a été lancé dans cette session.
 
-## À vérifier
+## Confirmation ultérieure
 
-- Build et installation Android dev ; mot de passe correct déverrouille le même compte.
-- Mot de passe incorrect ne déverrouille pas et ne ferme pas la session.
-- La voie biométrique fonctionne toujours.
-- Promouvoir ensuite le correctif en UAT puis prod, après validation.
+Après cette session, l'utilisateur a confirmé que le correctif a été déployé et validé en UAT et en production. Cette confirmation n'a pas été reproduite par l'assistant sur ces environnements.
+
+La préparation de la plateforme iOS reste à vérifier.

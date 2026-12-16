@@ -2,7 +2,7 @@
 
 ## Correction du 16 décembre — repli du verrou biométrique
 
-Cause du comportement prod signalé : le bouton « Utiliser le mot de passe » appelait directement `signOut()`, ce qui fermait la session Supabase et lançait le nettoyage du cache local sans demander de mot de passe. Le parcours source est corrigé : il affiche maintenant un champ mot de passe, vérifie le compte déjà ouvert avec Supabase et ne retire le verrou qu'après validation. Une erreur laisse l'application verrouillée. Aucun mot de passe n'est enregistré. La modification n'a pas encore été testée ni publiée.
+Cause du comportement prod signalé : le bouton « Utiliser le mot de passe » appelait directement `signOut()`, ce qui fermait la session Supabase et lançait le nettoyage du cache local sans demander de mot de passe. Le parcours source a été corrigé : il affiche un champ mot de passe, vérifie le compte déjà ouvert avec Supabase et ne retire le verrou qu'après validation. Tsilavo confirme que le correctif a ensuite été déployé et validé en UAT et en prod. L'assistant n'a pas refait ce test sur ces environnements.
 
 ## Confirmation du 16 décembre — validation UAT et prod
 
