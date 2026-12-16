@@ -1,5 +1,9 @@
 # État au 13 décembre 2026
 
+## Correction du 16 décembre — repli du verrou biométrique
+
+Cause du comportement prod signalé : le bouton « Utiliser le mot de passe » appelait directement `signOut()`, ce qui fermait la session Supabase et lançait le nettoyage du cache local sans demander de mot de passe. Le parcours source est corrigé : il affiche maintenant un champ mot de passe, vérifie le compte déjà ouvert avec Supabase et ne retire le verrou qu'après validation. Une erreur laisse l'application verrouillée. Aucun mot de passe n'est enregistré. La modification n'a pas encore été testée ni publiée.
+
 ## Confirmation du 16 décembre — validation UAT et prod
 
 Tsilavo confirme que le flux d'envoi de copie et la migration `202612160001_note_copy_to_user.sql` fonctionnent en production ; il confirme également que l'authentification par empreinte fonctionne. L'étape UAT avait aussi été déclarée validée. Ces validations d'environnements sont des confirmations utilisateur, sans accès direct de l'assistant aux bases UAT/prod.

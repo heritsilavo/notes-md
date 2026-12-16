@@ -11,6 +11,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<Session>;
   signUp: (email: string, password: string) => Promise<Session | null>;
   signOut: () => Promise<void>;
+  authenticateWithPassword: (password: string) => Promise<void>;
   biometricAvailable: boolean;
   biometricEnabled: boolean;
   biometricLocked: boolean;
@@ -82,6 +83,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setBiometricLocked(false);
   };
 
+  const authenticateWithPassword = async (password: string) => {
+    const currentUserId = session?.user.id;
+    const email = session?.user.email;
+    if (!currentUserId || !email) {
+      throw new Error('La session du compte est indisponible. Reconnecte-toi avec ton email.');
+    }
+    if (!password) throw new Error('Saisis le mot de passe du compte.');
+
+    const verifiedSession = await AuthService.signIn(email, password);
+    if (verifiedSession.user.id !== currentUserId) {
+      await AuthService.signOut();
+      setBiometricLocked(false);
+      throw new Error('Le compte authentifié ne correspond pas à la session verrouillée.');
+    }
+
+    setSession(verifiedSession);
+    setBiometricLocked(false);
+  };
+
   const value = useMemo<AuthContextValue>(() => ({
     loading,
     session,
@@ -89,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signIn: AuthService.signIn,
     signUp: AuthService.signUp,
     signOut,
+    authenticateWithPassword,
     biometricAvailable,
     biometricEnabled,
     biometricLocked,
