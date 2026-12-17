@@ -1,5 +1,11 @@
 # État au 13 décembre 2026
 
+## Point de reprise — 17 décembre 2026
+
+Dernier commit poussé sur `develop` avant cette mise à jour : `010c412 docs: record offline sync emulator test`. Le parcours création → modification → synchronisation, puis suppression hors ligne → rejeu a été vérifié sur devDebug avec un seul compte ; voir la [session 033](sessions/033-offline-sync-emulator.md). Le stub `return false` a été retiré ; le fichier `src/services/conneciont-service.ts` est revenu à l’état du commit. La note QA a été supprimée et son action DELETE acquittée ; aucun reset de base n’a été fait. `AGENT.md` reste non suivi et doit être préservé.
+
+La vérification d’isolation de file entre deux comptes et le masquage du menu avec le véritable mode avion restent non testés. Tsilavo a choisi de passer à un nouveau chat ; ces points ne sont pas un blocage pour cette passation. Au dernier contrôle, l’application devDebug était au premier plan et Metro était lancé pour le live reload.
+
 ## Mise à jour du 17 décembre — file hors connexion des notes
 
 Sur `develop`, les créations, modifications et suppressions locales produisent maintenant leur action de file dans la même écriture WatermelonDB. Le rejeu exige une session et une connexion actives, vérifie le compte attendu à chaque opération et refuse les actions sans propriétaire ou d’un autre compte. Les créations sont réessayables avec leur `supabase_id` stable ; une modification ultérieure reste signalée non synchronisée tant qu’elle n’a pas été envoyée. Les suppressions remplacent les actions antérieures et restent en file si l’écriture distante échoue. L’association explicite de notes sans propriétaire réinitialise leur identifiant distant et recrée une action CREATE pour le compte choisi.
