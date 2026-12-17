@@ -3,10 +3,12 @@
 ## Authentification et propriété des notes
 
 1. [Validé dev/UAT/prod selon confirmation utilisateur] Ajouter le socle de session Supabase, le mode local sans connexion et le filtrage propriétaire des accès distants.
-2. [En cours dev] Ajouter l’écran connexion/inscription et l’action explicite d’association des anciennes notes locales.
+2. [Validé dev/UAT/prod selon confirmation utilisateur] Ajouter l’écran connexion/inscription et l’action explicite d’association des anciennes notes locales.
 3. [Validé UAT/prod selon confirmation utilisateur] Ajouter le stockage Keychain de session et le verrou biométrique, avec repli par mot de passe.
 4. [Envoi de copie validé dev/UAT/prod selon confirmation utilisateur ; déconnexion/menu vérifiés sur émulateur dev] Notes : copie indépendante et propriété par compte ; nettoyage du cache distant à la déconnexion ; récupération distante uniquement connecté/en ligne. Migration `202612160001_note_copy_to_user.sql` appliquée selon confirmation utilisateur.
 5. Préparer puis appliquer la synchronisation distante des roadmaps avec propriété utilisateur.
+
+6. [Code durci sur `develop`, validation manuelle dev à faire] Fiabiliser le cycle hors connexion des notes : écriture locale et action en file atomiques, rejeu idempotent par identifiant Supabase, isolation stricte par propriétaire et reprise des échecs. Voir la [décision 009](../decisions/009-offline-note-sync.md) et la [session 032](../sessions/032-offline-note-sync.md).
 
 1. Stabiliser le build Windows avec les versions CI et valider devDebug, UAT et prod APK/AAB.
 2. Sécuriser les écritures et le rejeu (NMD-01, NMD-02, NMD-03, NMD-05) et qualifier l’accès distant (NMD-06).

@@ -9,14 +9,12 @@ import { EnumRouteNames } from "../../../../types/enum-route-names";
 import { connectionService } from "../../../../services/conneciont-service";
 import Toast from "react-native-toast-message";
 import { RemoteNoteService } from "../../../../services/remote-notes-services";
-import { generateRandomId } from "../../../../services/generate-id";
 import { WatermelonNoteService } from "../../../../services/watermelon-notes-service";
 import { useRefreshNote } from "../../HomeScreen";
 import { useState } from "react";
 import { Portal } from "react-native-paper";
 import ContextualMenuModal from "./Modals/ContextualMenuModal";
 import ConfirmDeleteModal from "./Modals/ConfirmDeleteModal";
-import { WaitingActionDTO } from "../../../../types/model/waiting-action";
 import { WatermelonWaitingActionService } from "../../../../services/watermelon-waiting-action-service";
 import ShareNoteModal from './Modals/ShareNoteModal';
 import { useAuth } from '../../../../contexts/AuthContext';
@@ -70,123 +68,51 @@ const NoteItem: React.FC<{ item: NoteDTO; index: number }> = ({ item }) => {
             return;
         }
 
-        setSyncing(true);
-        const remoteNotes = await RemoteNoteService.getAll();
-        const existingNote = remoteNotes.find(note =>
-            note.user_id === user.id && note.status !== 'deleted' && note.nom_note === item.nom_note
-        );
-
-        if (existingNote) {
-            setSyncing(false);
-            //TODO: Gérer le cas où la note existe déjà sur le serveur
-            Toast.show({
-                type: 'info',
-                text1: 'Note déjà synchronisée',
-                text2: 'Cette note existe déjà sur le serveur.',
-                position: 'bottom',
-                visibilityTime: 3000,
-                autoHide: true,
-            });
+        if (item.user_id !== user.id) {
+            Toast.show({ type: 'error', text1: 'Propriétaire différent', text2: 'Associe cette note à ton compte avant de la synchroniser.' });
             return;
         }
-
-        // Créer une nouvelle note sur le serveur
-        const newNote: NoteDTO = {
-            supabase_id: generateRandomId(),
-            synced: true,
-            date_sync: new Date().toISOString(),
-            nom_note: item.nom_note,
-            contenu_note: item.contenu_note,
-            date_creation: item.date_creation,
-            categorie: item.categorie,
-            date_heure_note: item.date_heure_note,
-            visible_pour_date_seulement: item.visible_pour_date_seulement,
-            rappel: item.rappel,
-            typenote: item.typenote,
-            user_id: item.user_id,
-            status: item.status,
-            id: item.id,
-            parents: item.parents,
-            enfants: item.enfants,
-            date_modification: item.date_modification
-        };
-
-        const createdNote = await RemoteNoteService.create(newNote);
-        if (createdNote) {
-            // Mettre à jour la note locale avec les informations de synchronisation
-            await WatermelonNoteService.update(item.id, {
-                synced: true,
-                date_sync: item.date_sync,
-                supabase_id: createdNote.supabase_id,
-            });
-            refReshNote(); // Rafraîchir la liste des notes
-
-            Toast.show({
-                type: 'success',
-                text1: 'Note synchronisée',
-                text2: 'La note a été synchronisée avec succès.',
-                position: 'bottom',
-                visibilityTime: 3000,
-                autoHide: true,
-            });
-        } else {
-            Toast.show({ type: 'error', text1: 'Synchronisation impossible', text2: 'La note distante n’a pas été créée.' });
+        setSyncing(true);
+        try {
+            await WatermelonNoteService.queueCreateForSync(item.id, user.id);
+            const result = await WatermelonWaitingActionService.applyAndDeleteAll(user.id);
+            if (result.failed || result.applied === 0) throw new Error('La synchronisation reste en attente. Réessaie plus tard.');
+            refReshNote();
+            Toast.show({ type: 'success', text1: 'Note synchronisée', text2: 'La note a été synchronisée.' });
+        } catch (error) {
+            Toast.show({ type: 'error', text1: 'Synchronisation impossible', text2: error instanceof Error ? error.message : 'Réessaie plus tard.' });
+        } finally {
+            setSyncing(false);
         }
-        setSyncing(false);
     }
 
     const confirmDelete = async () => {
+        let localDeleteCommitted = false;
         try {
-            const isConnected = await connectionService.isConnected();
-            if (isConnected && user && item.synced && item.supabase_id) {
-                // Si connecté, supprimer la note du serveur
-                await RemoteNoteService.delete(item.supabase_id);
-            } else if (!isConnected && item.synced) {
-                if (!item.supabase_id) {
-                    console.warn("Note is not synced and has no supabase_id, cannot delete on server.");
-                    throw new Error("Note is marked synced but has no supabase_id, cannot delete on server.");
+            await WatermelonNoteService.deleteWithWaitingAction(item.id);
+            localDeleteCommitted = true;
+            setDeleteVisible(false);
+            setVisible(false);
+            refReshNote();
+            if (user && await connectionService.isConnected()) {
+                const result = await WatermelonWaitingActionService.applyAndDeleteAll(user.id);
+                if (result.failed || result.applied === 0) {
+                    Toast.show({ type: 'error', text1: 'Suppression locale enregistrée', text2: 'La synchronisation reste en attente.' });
+                    return;
                 }
-                const waitinAction : WaitingActionDTO = {
-                    id: generateRandomId(),
-                    type_action: 'DELETE',
-                    note: {
-                        id: item.id,
-                        before: item,
-                        after: item, 
-                        changes: {},
-                    },
-                    time: new Date().toISOString(),
-                }
-                await WatermelonWaitingActionService.createWaitingAction(waitinAction);
-                console.log("Note will be deleted later when back online: ", item);
-            } else {
-                console.warn("No internet connection. Deleting note locally: ", item);
             }
+            Toast.show({ type: 'success', text1: 'Note supprimée', text2: 'La suppression est enregistrée localement.' });
         } catch (error) {
             console.warn("Error deleting note:", error);
             Toast.show({
                 type: 'error',
-                text1: 'Erreur de suppression',
-                text2: 'Une erreur est survenue lors de la suppression de la note.',
+                text1: localDeleteCommitted ? 'Suppression locale enregistrée' : 'Erreur de suppression',
+                text2: localDeleteCommitted ? 'La synchronisation reste en attente.' : 'Une erreur est survenue lors de la suppression de la note.',
                 position: 'bottom',
                 visibilityTime: 5000,
                 autoHide: true,
             });
-        } finally {
             setDeleteVisible(false);
-            setVisible(false);
-            // Supprimer la note localement
-            await WatermelonNoteService.delete(item.id);
-            refReshNote(); // Rafraîchir la liste des notes
-
-            Toast.show({
-                type: 'success',
-                text1: 'Note supprimée',
-                text2: 'La note a été supprimée avec succès.',
-                position: 'bottom',
-                visibilityTime: 3000,
-                autoHide: true,
-            });
         }
     };
 

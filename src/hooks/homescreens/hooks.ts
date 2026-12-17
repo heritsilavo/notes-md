@@ -109,7 +109,7 @@ export const useNotes = () => {
             console.log("Notes récupérées depuis WatermelonDB:", fetchedNotes);
 
             const visibleNotes = (fetchedNotes || []).filter(note => {
-                if (!user) return !note.synced || !note.supabase_id;
+                if (!user) return !note.synced || !note.supabase_id || !note.user_id || note.user_id === 'default-user-123';
                 return !note.user_id || note.user_id === user.id || note.user_id === 'default-user-123';
             });
             setNotes(visibleNotes);

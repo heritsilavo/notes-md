@@ -14,10 +14,9 @@ import { useAuth } from '../../../../contexts/AuthContext';
 import { useConnectionState } from '../../../../../App';
 import Toast from 'react-native-toast-message';
 import { RemoteNoteService } from '../../../../services/remote-notes-services';
+import { connectionService } from '../../../../services/conneciont-service';
 import { WatermelonNoteService } from '../../../../services/watermelon-notes-service';
 import { useRefreshNote } from '../../HomeScreen';
-import { WaitingActionDTO } from '../../../../types/model/waiting-action';
-import { generateRandomId } from '../../../../services/generate-id';
 import { WatermelonWaitingActionService } from '../../../../services/watermelon-waiting-action-service';
 
 type NoteTreeItemData = NoteDTO & { enfantNotes?: NoteTreeItemData[] };
@@ -60,25 +59,22 @@ export const NoteTreeItem: React.FC<NoteTreeItemProps> = ({ item }) => {
 
   const confirmDelete = async () => {
     setBusy(true);
+    let localDeleteCommitted = false;
     try {
-      if (connectionState?.isConnected && connectionState.isInternetReachable && user && item.synced && item.supabase_id) {
-        const deleted = await RemoteNoteService.delete(item.supabase_id);
-        if (!deleted) throw new Error('La suppression distante a échoué.');
-      } else if (item.synced && item.supabase_id) {
-        const pendingDelete: WaitingActionDTO = {
-          id: generateRandomId(),
-          type_action: 'DELETE',
-          note: { id: item.id, before: item, after: item, changes: {} },
-          time: new Date().toISOString(),
-        };
-        await WatermelonWaitingActionService.createWaitingAction(pendingDelete);
-      }
-      await WatermelonNoteService.delete(item.id);
+      await WatermelonNoteService.deleteWithWaitingAction(item.id);
+      localDeleteCommitted = true;
       setDeleteVisible(false);
       refreshNote();
-      Toast.show({ type: 'success', text1: 'Note supprimée', text2: 'La note a été supprimée.' });
+      if (user && connectionState?.isConnected && connectionState.isInternetReachable && await connectionService.isConnected()) {
+        const result = await WatermelonWaitingActionService.applyAndDeleteAll(user.id);
+        if (result.failed || result.applied === 0) {
+          Toast.show({ type: 'error', text1: 'Suppression locale enregistrée', text2: 'La synchronisation reste en attente.' });
+          return;
+        }
+      }
+      Toast.show({ type: 'success', text1: 'Note supprimée', text2: 'La suppression est enregistrée localement.' });
     } catch (error) {
-      Toast.show({ type: 'error', text1: 'Erreur de suppression', text2: error instanceof Error ? error.message : 'Réessaie plus tard.' });
+      Toast.show({ type: 'error', text1: localDeleteCommitted ? 'Suppression locale enregistrée' : 'Erreur de suppression', text2: localDeleteCommitted ? 'La synchronisation reste en attente.' : error instanceof Error ? error.message : 'Réessaie plus tard.' });
     } finally {
       setBusy(false);
     }

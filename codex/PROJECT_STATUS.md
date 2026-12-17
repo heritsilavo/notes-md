@@ -1,5 +1,13 @@
 # État au 13 décembre 2026
 
+## Mise à jour du 17 décembre — file hors connexion des notes
+
+Sur `develop`, les créations, modifications et suppressions locales produisent maintenant leur action de file dans la même écriture WatermelonDB. Le rejeu exige une session et une connexion actives, vérifie le compte attendu à chaque opération et refuse les actions sans propriétaire ou d’un autre compte. Les créations sont réessayables avec leur `supabase_id` stable ; une modification ultérieure reste signalée non synchronisée tant qu’elle n’a pas été envoyée. Les suppressions remplacent les actions antérieures et restent en file si l’écriture distante échoue. L’association explicite de notes sans propriétaire réinitialise leur identifiant distant et recrée une action CREATE pour le compte choisi.
+
+Les listes masquent les notes attribuées à un autre compte. Sans session, les notes locales non synchronisées restent utilisables ; avec session, les notes locales sans propriétaire restent visibles pour permettre leur association explicite. Elles ne sont jamais envoyées tant que leur propriétaire n’est pas défini. L’édition, la synchronisation manuelle et les suppressions dans les vues carte et liste utilisent ces règles. Aucun schéma ou aucune migration n’a été modifié. Voir la [décision 009](decisions/009-offline-note-sync.md) et la [session 032](sessions/032-offline-note-sync.md).
+
+Vérification ciblée ESLint : réussite sans erreur. `tsc --noEmit` échoue toujours sur six erreurs de typage Supabase dans `remote-notes-services.ts` ; aucune erreur TypeScript ne concerne les autres fichiers touchés. Aucun Jest, build ni essai émulateur n’a été lancé ; la validation manuelle dev reste à faire.
+
 ## Correction du 16 décembre — repli du verrou biométrique
 
 Cause du comportement prod signalé : le bouton « Utiliser le mot de passe » appelait directement `signOut()`, ce qui fermait la session Supabase et lançait le nettoyage du cache local sans demander de mot de passe. Le parcours source a été corrigé : il affiche un champ mot de passe, vérifie le compte déjà ouvert avec Supabase et ne retire le verrou qu'après validation. Tsilavo confirme que le correctif a ensuite été déployé et validé en UAT et en prod. L'assistant n'a pas refait ce test sur ces environnements.

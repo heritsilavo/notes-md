@@ -5,12 +5,12 @@ import { WaitingActionDTO } from '../types/model/waiting-action';
 import { RemoteNoteService } from './remote-notes-services';
 import { WatermelonNoteService } from './watermelon-notes-service';
 import { connectionService } from './conneciont-service';
-import { generateRandomId } from './generate-id';
 
 function belongsToUser(action: WaitingActionModel, userId?: string): boolean {
   const note = action.note;
-  const ownerId = note?.after?.user_id || note?.before?.user_id || '';
-  return ownerId === '' || (!!userId && ownerId === userId);
+  const ownerIds = [note?.before?.user_id, note?.after?.user_id]
+    .filter((ownerId): ownerId is string => !!ownerId && ownerId !== 'default-user-123');
+  return !!userId && ownerIds.length > 0 && ownerIds.every(ownerId => ownerId === userId);
 }
 
 
@@ -78,162 +78,103 @@ export const WatermelonWaitingActionService = {
   },
 
   /**
-   * Applique une action en attente et la supprime
-  * NE MARCHE PAS !!!
-  * ERROR="Remember that if you're calling a reader/writer from another reader/writer, you must use callReader()/callWriter(). See docs for more details."
+   * Applique une action en attente dans le contexte du compte propriétaire.
    */
   async applyAndDeleteOne(id: string, userId?: string): Promise<boolean> {
-    const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
-
-    try {
-      if (!userId || !(await connectionService.isConnected()) || (await RemoteNoteService.getAuthenticatedUserId()) !== userId) {
-        return false;
-      }
-      const action = await waitingActionsCollection.find(id);
-
-      if (!action) {
-        console.warn(`Waiting action with id ${id} not found`);
-        return false;
-      }
-      if (!belongsToUser(action, userId)) return false;
-
-      await database.write(async () => {
-        // Ici vous pouvez ajouter la logique pour appliquer l'action
-        // Par exemple, synchroniser avec le serveur distant
-        switch (action.type_action) {
-          case 'CREATE':
-            console.log('Applying CREATE action:', action.note);
-            var newNote = action.note.after; //prenddre .after
-            newNote.synced = true;
-            newNote.date_sync = (new Date()).toISOString();
-
-            if (!newNote.supabase_id) throw new Error("NO SUPABASE ID PRESENT IN NOTE FROM WAITING ACTION")
-
-            const createdRemoteNote = await RemoteNoteService.create(newNote);
-            if (!createdRemoteNote) throw new Error('Remote CREATE failed');
-            await WatermelonNoteService.update(action.note.after.id, {
-              synced: true,
-              date_sync: (new Date()).toISOString(),
-            })
-            break;
-          case 'UPDATE':
-            console.log('Applying UPDATE action:', action.note);
-            // Logique pour mettre à jour la note sur le serveur
-            break;
-          case 'DELETE':
-            console.log('Applying DELETE action:', action.note);
-            // Logique pour supprimer la note sur le serveur
-            break;
-        }
-
-        // Supprimer l'action après application
-        await action.destroyPermanently();
-      });
-
-      return true;
-    } catch (error) {
-      console.error('Error applying and deleting waiting action:', error);
-      return false;
-    }
+    if (!userId) return false;
+    const action = await this.getById(id);
+    if (!action || !belongsToUser({ note: action.note } as WaitingActionModel, userId)) return false;
+    const result = await this.applyAndDeleteAll(userId, id);
+    return result.applied > 0;
   },
 
   /**
- * Applique toutes les actions en attente et les supprime
- * Utilise la fonction applyAndDeleteOne
+ * Rejoue les actions appartenant au compte courant et retire seulement celles confirmées.
  */
-  async applyAndDeleteAll(userId?: string): Promise<{ applied: number; failed: number, failureCauses: string[] }> {
+  async applyAndDeleteAll(userId?: string, onlyActionId?: string): Promise<{ applied: number; failed: number, failureCauses: string[] }> {
     if (!userId) return { applied: 0, failed: 0, failureCauses: [] };
+    if ((await RemoteNoteService.getAuthenticatedUserId()) !== userId || !(await connectionService.isConnected())) {
+      return { applied: 0, failed: 0, failureCauses: [] };
+    }
 
     const waitingActionsCollection = database.get<WaitingActionModel>('waiting_action');
     const allActions = (await waitingActionsCollection.query().fetch())
-      .filter(action => belongsToUser(action, userId));
+      .filter(action => belongsToUser(action, userId) && (!onlyActionId || action.id === onlyActionId))
+      .sort((a, b) => a.time.getTime() - b.time.getTime());
 
     let applied = 0;
     let failed = 0;
     const failureCauses: string[] = [];
-    const failedActions: string[] = [];
 
     // Process actions sequentially to avoid conflicts
     for (const action of allActions) {
       try {
         switch (action.type_action) {
           case 'CREATE':
-            console.log('Applying CREATE action:', action.note);
-            var newNote = action.note.after; //prenddre .after
-            newNote.synced = true;
-            newNote.date_sync = (new Date()).toISOString();
-
-            const isConnected =  await connectionService.isConnected();
-            if (!newNote.supabase_id) throw new Error("NO SUPABASE ID PRESENT IN NOTE FROM WAITING ACTION")
-            if (!isConnected) throw new Error("NOT COPNNECTED !!");
-            const noteGotByTitle = await RemoteNoteService.getByTitle(newNote.nom_note);
-            if (noteGotByTitle) {
-              console.warn(`Note with title ${newNote.nom_note} already exists on remote`);
-              failureCauses.push(`Note with title ${newNote.nom_note} already exists on remote`);
-              failed++;
-              failedActions.push(action.id);
-              continue;
+            const newNote = action.note.after;
+            if (!(await connectionService.isConnected()) || (await RemoteNoteService.getAuthenticatedUserId()) !== userId) throw new Error('Account or connection changed');
+            if (!newNote.supabase_id) throw new Error('Missing Supabase note ID');
+            // Stable IDs make retries safe when the server write succeeded but local acknowledgement failed.
+            const alreadyCreated = await RemoteNoteService.getBySupabaseId(newNote.supabase_id, userId);
+            const duplicateTitle = alreadyCreated ? null : await RemoteNoteService.getByTitle(newNote.nom_note, userId);
+            if (duplicateTitle && duplicateTitle.supabase_id !== newNote.supabase_id) {
+              throw new Error('A note with this title already exists in this account.');
             }
-            const createdRemoteNote = await RemoteNoteService.create(newNote);
+            const createdRemoteNote = alreadyCreated || await RemoteNoteService.create(newNote, userId);
             if (!createdRemoteNote) throw new Error('Remote CREATE failed');
+            const hasLaterCreateMutation = allActions.slice(allActions.indexOf(action) + 1)
+              .some(next => next.note.id === action.note.id && (next.type_action === 'CREATE' || next.type_action === 'UPDATE'));
             await WatermelonNoteService.update(action.note.after.id, {
-              synced: true,
+              synced: !hasLaterCreateMutation,
+              status: hasLaterCreateMutation ? 'modified' : 'synced',
+              supabase_id: newNote.supabase_id,
               date_sync: (new Date()).toISOString(),
-            })
+            });
             applied++;
             break;
           case 'UPDATE':
-            console.log('Applying UPDATE action:', action.note);
-            var updatedNote = action.note.after; //prenddre .after
-            updatedNote.synced = true;
-            updatedNote.date_sync = (new Date()).toISOString();
-            const supabaseId = updatedNote.supabase_id || (await WatermelonNoteService.getById(action.note.id))?.supabase_id || generateRandomId();
-            const remoteNote = await RemoteNoteService.getBySupabaseId(supabaseId);
-            if (!(await connectionService.isConnected())) throw new Error("NOT COPNNECTED !!")
+            const updatedNote = action.note.after;
+            if (!(await connectionService.isConnected()) || (await RemoteNoteService.getAuthenticatedUserId()) !== userId) throw new Error('Account or connection changed');
+            const supabaseId = updatedNote.supabase_id || (await WatermelonNoteService.getById(action.note.id))?.supabase_id;
+            if (!supabaseId) throw new Error('Missing Supabase note ID');
+            const remoteNote = await RemoteNoteService.getBySupabaseId(supabaseId, userId);
             if (!remoteNote) {
-              console.warn(`Remote note with supabase_id ${supabaseId} not found`);
-              failed++;
-              failedActions.push(action.id);
-              failureCauses.push(`Remote note with supabase_id ${supabaseId} not found`);
-              continue;
+              throw new Error('Remote note not found for this account');
             }
-            const updatedRemoteNote = await RemoteNoteService.update(supabaseId, updatedNote);
+            const updatedRemoteNote = await RemoteNoteService.update(supabaseId, updatedNote, userId);
             if (!updatedRemoteNote) throw new Error('Remote UPDATE failed');
+            const hasLaterUpdateMutation = allActions.slice(allActions.indexOf(action) + 1)
+              .some(next => next.note.id === action.note.id && (next.type_action === 'CREATE' || next.type_action === 'UPDATE'));
             await WatermelonNoteService.update(action.note.after.id, {
-              synced: true,
+              synced: !hasLaterUpdateMutation,
+              status: hasLaterUpdateMutation ? 'modified' : 'synced',
               date_sync: (new Date()).toISOString(),
             });
-
+            applied++;
             break;
           case 'DELETE':
-            console.log('Applying DELETE action:', action.note);
-            const noteToDelete = action.note.before; //prenddre .before
+            const noteToDelete = action.note.before;
             if (!noteToDelete.supabase_id) {
-              console.warn(`Note with id ${noteToDelete.id} has no supabase_id, cannot delete on server.`);
-              failed++;
-              failedActions.push(action.id);
-              failureCauses.push(`Note with id ${noteToDelete.id} has no supabase_id, cannot delete on server.`);
-              continue;
+              // No remote identifier means nothing can exist remotely.
+              applied++;
+              break;
             }
-            if (!(await connectionService.isConnected())) throw new Error("NOT COPNNECTED !!")
-            if (!(await RemoteNoteService.delete(noteToDelete.supabase_id))) throw new Error('Remote DELETE failed');
+            if (!(await connectionService.isConnected()) || (await RemoteNoteService.getAuthenticatedUserId()) !== userId) throw new Error('Account or connection changed');
+            if (!(await RemoteNoteService.delete(noteToDelete.supabase_id, userId))) throw new Error('Remote DELETE failed');
             applied++;
             break;
         }
       } catch (error) {
         console.error(`Error applying action ${action.id}:`, error);
         failed++;
-        failedActions.push(action.id);
+        failureCauses.push(error instanceof Error ? error.message : 'Synchronisation failed');
+        continue;
       }
+      await database.write(async () => {
+        const current = await waitingActionsCollection.find(action.id).catch(() => null);
+        if (current) await current.destroyPermanently();
+      });
     }
-    // Supprimer toutes les actions après application
-    await database.write(async () => {
-      for (const action of allActions) {
-        if (failedActions.includes(action.id)) continue;
-        await action.destroyPermanently();
-      }
-    });
-
     return { applied, failed, failureCauses };
   },
 

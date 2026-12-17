@@ -25,7 +25,6 @@ import { generateRandomId } from "../../services/generate-id";
 import Toast from "react-native-toast-message";
 import { RootStackParamList } from "../../types/root-stack-param-list";
 import CategoriesSelector from "../HomeScreen/CategoriesSelector/CategoriesSelector";
-import { WaitingActionDTO } from "../../types/model/waiting-action";
 import { WatermelonWaitingActionService } from "../../services/watermelon-waiting-action-service";
 import { useConnectionState } from "../../../App";
 import Loading from "../Loading/Loading";
@@ -112,13 +111,13 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
     }
   }, [navigation]);
 
-  const handleSavePress = useCallback(async () => {
+  const handleSavePress = async () => {
     if (!isExistingNote) {
       await creerUneNouvelleNote();
     } else {
       await modifierUneNote();
     }
-  }, [isExistingNote, noteTitle, note, categories, user]);
+  };
 
   const handleSelectionChange = useCallback((e: any) => {
     const { selection } = e.nativeEvent;
@@ -173,52 +172,26 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
         contenu_note: note,
         date_creation: currentTime,
         date_heure_note: currentTime,
-        date_sync: canSync ? currentTime : null,
+        date_sync: null,
         categorie: categories,
         typenote: 'markdown',
         visible_pour_date_seulement: false,
         rappel: null,
-        synced: canSync,
+        synced: false,
         status: 'created',
         user_id: user?.id || '',
         parents: [],
         enfants: []
       };
 
-      if (canSync) {
-        const remoteNote = await RemoteNoteService.create(newNote);
-
-        if (remoteNote) {
-          newNote = { ...remoteNote };
-          console.log("Remote note created successfully:", remoteNote);
-        } else {
-          console.error("Failed to create remote note");
-        }
+      newNote = await WatermelonNoteService.createWithWaitingAction(newNote);
+      const syncResult = canSync ? await WatermelonWaitingActionService.applyAndDeleteAll(user!.id) : null;
+      if (syncResult && (syncResult.failed > 0 || syncResult.applied === 0)) {
+        showToast('error', 'Note saved locally', 'Synchronization is pending. Retry when the connection is available.');
+      } else {
+        showToast('success', 'Success', 'Note saved successfully');
       }
-
-      newNote = await WatermelonNoteService.create(newNote);
-
-      showToast('success', 'Success', 'Note saved successfully');
-      console.log("Note created successfully:", newNote);
-
-      // CREATE A LINE IN WAITING ACTION
-      if (!canSync) {
-        const newWaitinActionDTO: WaitingActionDTO = {
-          type_action: 'CREATE',
-          id: generateRandomId(),
-          time: (new Date()).toISOString(),
-          note: {
-            id: generateRandomId(),
-            before: newNote,
-            after: newNote,
-            changes: newNote
-          }
-        }
-        const createdWaitingAction = await WatermelonWaitingActionService.createWaitingAction(newWaitinActionDTO);
-        console.log("CREATED WAITING ACTION:", createdWaitingAction);
-      } else { // ajouter l'id locale dans la remote note
-        await RemoteNoteService.update(newNote.supabase_id, { id: newNote.id });
-      }
+      console.log("Note created locally; sync remains queued until confirmed:", newNote.id);
 
       navigation.navigate(EnumRouteNames.HOME, { refresh_note: true });
 
@@ -245,100 +218,30 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
         showToast('error', 'Error', 'Note not found in local database');
         return;
       }
+      if ((!!user && !!localeNote.user_id && localeNote.user_id !== user.id) || (!user && !!localeNote.user_id && localeNote.synced)) {
+        showToast('error', 'Error', 'This note is not available in the current account.');
+        return;
+      }
 
       const localUpdateDTO: Partial<NoteDTO> = {
+        nom_note: noteTitle,
         contenu_note: note,
-        categorie: categories
+        categorie: categories,
+        synced: false,
+        status: 'modified',
+        date_modification: new Date().toISOString(),
       };
       console.log("LOCALE UPDATE DTO:", localUpdateDTO);
 
 
-      const updatedNote = await WatermelonNoteService.update(initialNote.id, localUpdateDTO);
+      const updatedNote = await WatermelonNoteService.updateWithWaitingAction(initialNote.id, localUpdateDTO);
       console.log("Note updated successfully:", updatedNote);
-
-      // Update remote version if connected
-      if (canSync && initialNote.supabase_id && initialNote.synced) {
-        if (!!initialNote && initialNote.contenu_note !== note) {
-          // TODO: Handle case where remote content has changed
-          // Aficher une VUE pour gerer les conflits de contenu
-          // Aficher les deux contenus et laisser l'utilisateur choisir ou concatener les deux
-        }
-
-        const existingRemoteNote = await RemoteNoteService.getBySupabaseId(initialNote.supabase_id);
-        if (!existingRemoteNote) {
-          console.warn("No remote note found with the Supabase ID:", initialNote.supabase_id);
-          showToast('error', 'Error', 'No remote note found with the Supabase ID');
-          return;
-        }
-
-        const remoteUpdateDTO: Partial<NoteDTO> = {
-          contenu_note: note,
-          date_sync: new Date().toISOString(),
-          synced: true,
-        categorie: categories
-        };
-        console.log("REMOTE UPDATE DTO", remoteUpdateDTO);
-
-        const remoteNote = await RemoteNoteService.update(initialNote.supabase_id, remoteUpdateDTO);
-        console.log("Remote note updated successfully:", remoteNote);
-      } else if (canSync && !initialNote.supabase_id) {
-        console.warn("Note does not have a Supabase ID");
-        const noteByNom = await RemoteNoteService.getByTitle(initialNote.nom_note);
-        if (noteByNom) {
-          const remoteUpdateDTO: Partial<NoteDTO> = {
-            contenu_note: note,
-            date_sync: new Date().toISOString(),
-            synced: true,
-            categorie: categories
-          };
-          console.log("REMOTE UPDATE DTO", remoteUpdateDTO);
-
-          const remoteNote = await RemoteNoteService.update(noteByNom.supabase_id, remoteUpdateDTO);
-          console.log("Remote note updated successfully:", remoteNote);
-          await WatermelonNoteService.update(initialNote.id, { supabase_id: noteByNom.supabase_id });
-        } else {
-          console.warn("No remote note found with the title:", initialNote.nom_note);
-          //Create a new remote note if it doesn't exist
-          const newSupabaseID = generateRandomId();
-          const newRemoteNote = await RemoteNoteService.create({
-            ...localeNote,
-            nom_note: noteTitle,
-            contenu_note: note,
-            date_sync: new Date().toISOString(),
-            synced: true,
-            categorie: categories,
-            supabase_id: newSupabaseID
-          });
-          console.log("New remote note created successfully:", newRemoteNote);
-          await WatermelonNoteService.update(initialNote.id, {
-            supabase_id: newSupabaseID,
-            synced: true,
-            date_sync: new Date().toISOString()
-          });
-        }
+      const syncResult = canSync ? await WatermelonWaitingActionService.applyAndDeleteAll(user!.id) : null;
+      if (syncResult && (syncResult.failed > 0 || syncResult.applied === 0)) {
+        showToast('error', 'Note updated locally', 'Synchronization is pending. Retry when the connection is available.');
+      } else {
+        showToast('success', 'Success', 'Note updated successfully');
       }
-
-      // CREATE A LINE IN WAITING ACTION
-      if (!canSync) {
-        const newWaitingActionDTO: WaitingActionDTO = {
-          type_action: 'UPDATE',
-          id: generateRandomId(),
-          time: (new Date()).toISOString(),
-          note: {
-            id: initialNote.id,
-            before: localeNote,
-            after: updatedNote,
-            changes: {
-              ...localeNote,
-              ...localUpdateDTO
-            }
-          }
-        };
-        const createdWaitingAction = await WatermelonWaitingActionService.createWaitingAction(newWaitingActionDTO);
-        console.log("CREATED WAITING ACTION:", createdWaitingAction);
-      }
-
-      showToast('success', 'Success', 'Note updated successfully');
       navigation.navigate(EnumRouteNames.HOME, { refresh_note: true });
 
     } catch (error) {
@@ -347,7 +250,7 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
     } finally {
       setIsLoading(false);
     }
-  }, [note, noteTitle, categories, user])
+  }, [note, noteTitle, categories, user, initialNote, navigation])
 
   // Keyboard handling
   useEffect(() => {
