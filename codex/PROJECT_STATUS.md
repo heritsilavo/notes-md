@@ -6,7 +6,13 @@ Sur `develop`, les créations, modifications et suppressions locales produisent 
 
 Les listes masquent les notes attribuées à un autre compte. Sans session, les notes locales non synchronisées restent utilisables ; avec session, les notes locales sans propriétaire restent visibles pour permettre leur association explicite. Elles ne sont jamais envoyées tant que leur propriétaire n’est pas défini. L’édition, la synchronisation manuelle et les suppressions dans les vues carte et liste utilisent ces règles. Aucun schéma ou aucune migration n’a été modifié. Voir la [décision 009](decisions/009-offline-note-sync.md) et la [session 032](sessions/032-offline-note-sync.md).
 
-Vérification ciblée ESLint : réussite sans erreur. `tsc --noEmit` échoue toujours sur six erreurs de typage Supabase dans `remote-notes-services.ts` ; aucune erreur TypeScript ne concerne les autres fichiers touchés. Aucun Jest, build ni essai émulateur n’a été lancé ; la validation manuelle dev reste à faire.
+Vérification ciblée ESLint : réussite sans erreur. `tsc --noEmit` échoue toujours sur six erreurs de typage Supabase dans `remote-notes-services.ts` ; aucune erreur TypeScript ne concerne les autres fichiers touchés. Aucun Jest ni nouveau build Android n’a été lancé. Le parcours hors ligne a depuis été exercé sur devDebug avec Metro ; voir la [session 033](sessions/033-offline-sync-emulator.md).
+
+## Test émulateur du 17 décembre — rejeu hors connexion
+
+Sur l’émulateur Android API 37, l’application devDebug déjà installée a chargé le JavaScript courant depuis Metro. En forçant temporairement `connectionService.isConnected()` à `false`, une note QA a été créée puis modifiée hors ligne. Après retour au code réseau normal, l’application a proposé une action en attente ; son application a marqué la note synchronisée et vidé cette action dans SQLite. La note QA a ensuite été supprimée hors ligne : SQLite montrait un tombstone local et une action DELETE. Après retour en ligne et application de cette action, la file était vide et la note restait absente de la liste. La note préexistante `TEST` est restée présente. Aucune base n’a été réinitialisée.
+
+Le stub a été retiré exactement après le test ; `src/services/conneciont-service.ts` ne présente aucun diff. L’application est laissée ouverte en devDebug et Metro reste lancé pour le live reload. La simulation a forcé le service de synchronisation, pas le hook NetInfo de l’interface : le menu « Envoyer une copie » est donc resté visible pendant ce réseau réel toujours connecté. Ce point ne vérifie pas le masquage avec le vrai mode avion.
 
 ## Correction du 16 décembre — repli du verrou biométrique
 
