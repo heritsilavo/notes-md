@@ -1,5 +1,13 @@
 # État au 13 décembre 2026
 
+## Chantier actif — architecture modulaire
+
+La branche `feature/refactorisation` part du merge `446c241` de `develop`. Le plan ordonné est dans [feature-refactorisation.md](plans/feature-refactorisation.md). Le runtime, le registre de modules et les frontières Notes/Roadmaps sont en place; transformations de l’éditeur et formulaire d’étape Roadmap sont isolés et testés. Jest passe (4 suites, 19 tests), ESLint ciblé ne signale aucune erreur. TypeScript garde les six erreurs connues dans `remote-notes-services.ts`. Le build Android devDebug a réussi pour l’émulateur x86_64 avec New Architecture désactivée; l’APK a démarré et SQLite v6 s’est initialisée. CMake avec New Architecture active reste à vérifier sous Windows à cause de la limite de longueur de chemin. `AGENT.md` reste non suivi et préservé. Voir [la session 039](sessions/039-modular-refactor.md).
+
+Mise à jour : `NotesList` est découpé entre contrôles, préférences, tri pur et rendu. Les tests complets passent maintenant (5 suites, 21 tests); TypeScript garde uniquement ses six erreurs préexistantes dans `remote-notes-services.ts`. Voir [la session 040](sessions/040-notes-list-extraction.md).
+
+Suite : `WaitingActionList` sépare l’orchestration, les cartes, les dialogues et les informations de présentation pures. Jest passe (6 suites, 25 tests) et ESLint ciblé passe; les seules erreurs TypeScript restent les six erreurs Supabase déjà présentes. Voir [la session 041](sessions/041-waiting-actions-extraction.md).
+
 ## Travail en cours — concept d’applications (17 décembre 2026)
 
 Branche `feature/app-concept` créée depuis `develop` (`dc60191`). Dans l’en-tête de l’accueil des notes, l’icône à neuf points générée est seule, à gauche de la barre de recherche sur la même ligne. Le composant `AppSwitcher` propose Notemd · Notes et Roadmaps et est aussi disponible dans l’en-tête Roadmaps; le bouton « Accueil » y a été retiré. Le menu indique l’app active; la recherche conserve son style adouci et son libellé français. Aucun build ni test automatisé n’a été lancé pour ces changements ; vérification visuelle sur émulateur restant à faire. `AGENT.md` non suivi reste préservé.

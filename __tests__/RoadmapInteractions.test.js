@@ -8,15 +8,16 @@ const {
   WatermelonRoadmapNodeService: steps,
 } = require('../src/services/watermelon-roadmap-node-service');
 const Detail =
-  require('../src/components/RoadmapDetailScreen/RoadmapDetailScreen').default;
+  require('../src/modules/roadmaps/screens/RoadmapDetailScreen/RoadmapDetailScreen').default;
 const Form =
-  require('../src/components/RoadmapCreateScreen/RoadmapCreateScreen').default;
+  require('../src/modules/roadmaps/screens/RoadmapCreateScreen/RoadmapCreateScreen').default;
 const List =
-  require('../src/components/RoadmapListScreen/RoadmapListScreen').default;
+  require('../src/modules/roadmaps/screens/RoadmapListScreen/RoadmapListScreen').default;
 
 jest.mock('react-native', () => ({
   Alert: {alert: jest.fn()},
   StyleSheet: {create: s => s},
+  Image: 'Image',
   View: 'View',
   Text: 'Text',
   TouchableOpacity: 'Touch',
@@ -33,6 +34,7 @@ jest.mock('react-native-svg', () => ({
   Path: 'Path',
 }));
 jest.mock('react-native-paper', () => ({
+  Menu: Object.assign(({children}) => children, {Item: 'MenuItem'}),
   Dialog: Object.assign(({visible, children}) => (visible ? children : null), {
     Title: 'Title',
     Content: 'Content',
@@ -47,9 +49,9 @@ jest.mock('@react-navigation/native', () => ({
   StackActions: {replace: jest.fn()},
 }));
 jest.mock('../src/components/Loading/Loading', () => 'Loading');
-jest.mock('../src/components/RoadmapListScreen/RoadmapListItem', () => 'Row');
+jest.mock('../src/modules/roadmaps/screens/RoadmapListScreen/RoadmapListItem', () => 'Row');
 jest.mock(
-  '../src/components/RoadmapDetailScreen/RoadmapNodeItem',
+  '../src/modules/roadmaps/screens/RoadmapDetailScreen/RoadmapNodeItem',
   () => 'Step',
 );
 jest.mock('../src/services/watermelon-roadmap-service', () => ({
@@ -150,9 +152,12 @@ test('liste en erreur puis réessai avec progression', async () => {
   ]);
   await render(List);
   expect(roads.getAll).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    all('Touch')[1].props.onPress();
-  });
+  const retryButton = all('Touch').find(button =>
+    button
+      .findAllByType('Text')
+      .some(label => label.props.children === 'Réessayer'),
+  );
+  await act(async () => retryButton.props.onPress());
   expect(last('Row').progress).toBe(50);
 });
 
@@ -184,7 +189,7 @@ test('suppression uniquement après confirmation et conservation en cas d’éch
 test('parcours linéaire, bifurcation, jonction et cycle', () => {
   const {
     routeLevels,
-  } = require('../src/components/RoadmapDetailScreen/routeLevels');
+  } = require('../src/modules/roadmaps/screens/RoadmapDetailScreen/routeLevels');
   const nodes = ['a', 'b', 'c', 'd'].map(id => ({id}));
   const parents = new Map([
     ['a', []],

@@ -1,5 +1,13 @@
 # Chantiers en cours
 
+## Architecture modulaire et refactorisation
+
+Plan suivi sur `feature/refactorisation` : [plan de refactorisation modulaire](../plans/feature-refactorisation.md). Le runtime et le registre Notes/Roadmaps sont séparés, les écrans ont été rangés par module, et les transformations Markdown ainsi que le formulaire d’étape Roadmap ont été extraits. Les services de données restent intacts pour préserver les écritures hors ligne. Suite Jest verte; six erreurs TypeScript préexistantes dans `remote-notes-services.ts`; build Android en vérification. Voir le compte rendu [039](../sessions/039-modular-refactor.md).
+
+Mise à jour suivante : `NotesList` est maintenant décomposé en contrôles, préférences persistées, tri et rendu. Jest passe (5 suites, 21 tests), ESLint ciblé passe; les six erreurs TypeScript restent cantonnées à Supabase. Voir la [session 040](../sessions/040-notes-list-extraction.md).
+
+Étape suivante effectuée : l’écran Waiting Actions est décomposé en orchestrateur, carte et dialogues; tests de présentation ajoutés. Jest : 6 suites et 25 tests réussis. Voir la [session 041](../sessions/041-waiting-actions-extraction.md).
+
 ## AUTH-01 — Socle session et propriété des notes
 
 - [x] Créer le service de session Supabase persistante.
