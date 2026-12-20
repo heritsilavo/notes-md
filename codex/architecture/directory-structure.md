@@ -2,7 +2,10 @@
 
 | Répertoire | Responsabilité |
 |---|---|
-| `src/components` | Écrans, composants enfants et grille personnalisée |
+| `src/app` | Racine React, providers, navigation, registre et sélecteur d’applications |
+| `src/modules/notes` | Écrans et composants propres aux notes |
+| `src/modules/roadmaps` | Écrans, composants et styles propres aux roadmaps |
+| `src/components` | Composants transversaux et grille personnalisée |
 | `src/hooks` | Chargement des notes et orchestration de file partagée |
 | `src/services` | CRUD local/distant, réseau, chiffrement et identifiants |
 | `src/database`, `src/models`, `src/types` | Schema, tables et contrats |

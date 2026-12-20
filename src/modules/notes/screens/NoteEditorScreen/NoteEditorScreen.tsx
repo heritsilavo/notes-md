@@ -1,0 +1,404 @@
+import {
+  StyleSheet,
+  TextInput,
+  KeyboardAvoidingView,
+  Keyboard,
+  Platform,
+  Dimensions,
+  NativeSyntheticEvent,
+  TextInputKeyPressEventData,
+} from "react-native";
+import { ThemeColor } from "../../../../constants/colors";
+import { NavigationProp, RouteProp } from "@react-navigation/native";
+import { useState, useEffect, useRef, createContext, useContext, useCallback, useMemo } from "react";
+import { SelectionPosition, FormattingOptions } from "../../../../types/NotesEditor/types";
+import { TOTAL_HEADER_SPACE, CATEGORY_SELECT_HEIGHT } from "../../../../constants/noteEditor";
+import { Header } from "./Header/Header";
+import { FormattingToolbar } from "./FormattingToolbar/FormattingToolbar";
+import { continueListAtCursor, formatNoteContent } from "./format-note-content";
+import MarkdownViewer from "./MarkdownViewer/MarkdownViewer";
+import { defaultNoteDTO, NoteDTO } from "../../../../types/model/note";
+import { EnumRouteNames } from "../../../../types/enum-route-names";
+import { connectionService } from "../../../../services/conneciont-service";
+import { RemoteNoteService } from "../../../../services/remote-notes-services";
+import { WatermelonNoteService } from "../../../../services/watermelon-notes-service";
+import { generateRandomId } from "../../../../services/generate-id";
+import Toast from "react-native-toast-message";
+import { RootStackParamList } from "../../../../types/root-stack-param-list";
+import CategoriesSelector from "../HomeScreen/CategoriesSelector/CategoriesSelector";
+import { WatermelonWaitingActionService } from "../../../../services/watermelon-waiting-action-service";
+import { useConnectionState } from "../../../../app/connection/ConnectionStateContext";
+import Loading from "../../../../components/Loading/Loading";
+import { useAuth } from "../../../../contexts/AuthContext";
+
+// Types
+type NoteEditorRouteProp = RouteProp<RootStackParamList, EnumRouteNames.NOTE_EDITOR>;
+
+type EditModeContextType = {
+  editMode: boolean;
+  setEditMode: React.Dispatch<React.SetStateAction<boolean>>;
+};
+
+type NoteEditorScreenProps = {
+  route: NoteEditorRouteProp;
+  navigation: NavigationProp<RootStackParamList, EnumRouteNames.NOTE_EDITOR>;
+};
+
+// Constants
+const SELECTION_TIMEOUT = 50;
+const DEFAULT_NOTE_TITLE = "Note title";
+
+// Context
+const EditModeContext = createContext<EditModeContextType>({
+  editMode: false,
+  setEditMode: () => { }
+});
+
+// Validation helpers
+const validateNoteInputs = (title: string, content: string) => {
+  if (!title.trim()) {
+    return { isValid: false, error: "Note title cannot be empty" };
+  }
+  if (!content.trim()) {
+    return { isValid: false, error: "Note content cannot be empty" };
+  }
+  return { isValid: true, error: null };
+};
+
+const showToast = (type: 'success' | 'error', text1: string, text2: string) => {
+  Toast.show({ type, text1, text2 });
+};
+
+// Main component
+export default function NoteEditorScreen({ route, navigation }: NoteEditorScreenProps) {
+  // Route params with default values
+  const params = useMemo(() => {
+    return route.params || {
+      note: { ...defaultNoteDTO },
+      isEditing: true,
+      isExistingNote: false
+    };
+  }, [route.params]);
+
+  const { note: initialNote, isEditing, isExistingNote } = params;
+  const connectionState = useConnectionState()
+  const { user } = useAuth();
+
+  // State
+  const [note, setNote] = useState(initialNote.contenu_note || "");
+  const [noteTitle, setNoteTitle] = useState(initialNote.nom_note || DEFAULT_NOTE_TITLE);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [isKeyboardVisible, setKeyboardVisible] = useState(true);
+  const [selection, setSelection] = useState<SelectionPosition>({ start: 0, end: 0 });
+  const [editMode, setEditMode] = useState(isEditing || false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [categories, setCategories] = useState((isExistingNote && initialNote?.categorie) || ["All"]);
+
+  // Refs
+  const textInputRef = useRef<TextInput>(null);
+
+  // Memoized values
+  const inputHeight = useMemo(() => {
+    const screenHeight = Dimensions.get('window').height;
+    return isKeyboardVisible
+      ? screenHeight - keyboardHeight - TOTAL_HEADER_SPACE - CATEGORY_SELECT_HEIGHT
+      : screenHeight - TOTAL_HEADER_SPACE - CATEGORY_SELECT_HEIGHT;
+  }, [isKeyboardVisible, keyboardHeight]);
+
+  // Handlers
+  const handleBackPress = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
+
+  const handleSavePress = async () => {
+    if (!isExistingNote) {
+      await creerUneNouvelleNote();
+    } else {
+      await modifierUneNote();
+    }
+  };
+
+  const handleSelectionChange = useCallback((e: any) => {
+    const { selection } = e.nativeEvent;
+    setSelection(selection);
+  }, []);
+
+  // Note creation logic
+  const creerUneNouvelleNote = async () => {
+    const validation = validateNoteInputs(noteTitle, note);
+    if (!validation.isValid) {
+      showToast('error', 'Error', validation.error!);
+      console.warn(validation.error);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const isConnected = await connectionService.isConnected();
+      const canSync = isConnected && !!user;
+      console.log("Can synchronize:", canSync);
+
+      // Un titre n'est unique que dans l'espace de son propriétaire.
+      const localNotes = await WatermelonNoteService.getAll();
+      const ownerId = user?.id ?? '';
+      const existingLocalNote = localNotes.find(n =>
+        n.user_id === ownerId && n.status !== 'deleted' && n.nom_note === noteTitle
+      );
+
+      let existingRemoteNote: NoteDTO | undefined;
+      if (canSync) {
+        const remoteNotes = await RemoteNoteService.getAll();
+        // La RLS ne retourne que les notes appartenant au compte courant.
+        // d'une nouvelle note appartenant au compte courant.
+        existingRemoteNote = remoteNotes.find(n =>
+          n.user_id === ownerId && n.status !== 'deleted' && n.nom_note === noteTitle
+        );
+      }
+
+      if (existingLocalNote || existingRemoteNote) {
+        showToast('error', 'Error', 'A note with this title already exists. Please choose a different title.');
+        console.warn("A note with this title already exists. Please choose a different title.");
+        return;
+      }
+
+      // Create new note
+      const currentTime = new Date().toISOString();
+      let newNote: NoteDTO = {
+        id: '',
+        supabase_id: generateRandomId(),
+        nom_note: noteTitle,
+        contenu_note: note,
+        date_creation: currentTime,
+        date_heure_note: currentTime,
+        date_sync: null,
+        categorie: categories,
+        typenote: 'markdown',
+        visible_pour_date_seulement: false,
+        rappel: null,
+        synced: false,
+        status: 'created',
+        user_id: user?.id || '',
+        parents: [],
+        enfants: []
+      };
+
+      newNote = await WatermelonNoteService.createWithWaitingAction(newNote);
+      const syncResult = canSync ? await WatermelonWaitingActionService.applyAndDeleteAll(user!.id) : null;
+      if (syncResult && (syncResult.failed > 0 || syncResult.applied === 0)) {
+        showToast('error', 'Note saved locally', 'Synchronization is pending. Retry when the connection is available.');
+      } else {
+        showToast('success', 'Success', 'Note saved successfully');
+      }
+      console.log("Note created locally; sync remains queued until confirmed:", newNote.id);
+
+      navigation.navigate(EnumRouteNames.HOME, { refresh_note: true });
+
+    } catch (error) {
+      console.error("Error creating note:", error);
+      showToast('error', 'Error', 'Failed to create note');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Note modification logic
+  const modifierUneNote = useCallback(async () => {
+    setIsLoading(true);
+    console.log("note existante", initialNote);
+
+    try {
+      const isConnected = await connectionService.isConnected();
+      const canSync = isConnected && !!user;
+      const localeNote = await WatermelonNoteService.getById(initialNote.id);
+
+      if (!localeNote) {
+        console.error("Note not found in local database");
+        showToast('error', 'Error', 'Note not found in local database');
+        return;
+      }
+      if ((!!user && !!localeNote.user_id && localeNote.user_id !== user.id) || (!user && !!localeNote.user_id && localeNote.synced)) {
+        showToast('error', 'Error', 'This note is not available in the current account.');
+        return;
+      }
+
+      const localUpdateDTO: Partial<NoteDTO> = {
+        nom_note: noteTitle,
+        contenu_note: note,
+        categorie: categories,
+        synced: false,
+        status: 'modified',
+        date_modification: new Date().toISOString(),
+      };
+      console.log("LOCALE UPDATE DTO:", localUpdateDTO);
+
+
+      const updatedNote = await WatermelonNoteService.updateWithWaitingAction(initialNote.id, localUpdateDTO);
+      console.log("Note updated successfully:", updatedNote);
+      const syncResult = canSync ? await WatermelonWaitingActionService.applyAndDeleteAll(user!.id) : null;
+      if (syncResult && (syncResult.failed > 0 || syncResult.applied === 0)) {
+        showToast('error', 'Note updated locally', 'Synchronization is pending. Retry when the connection is available.');
+      } else {
+        showToast('success', 'Success', 'Note updated successfully');
+      }
+      navigation.navigate(EnumRouteNames.HOME, { refresh_note: true });
+
+    } catch (error) {
+      console.error("Error updating note:", error);
+      showToast('error', 'Error', 'Failed to update note');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [note, noteTitle, categories, user, initialNote, navigation])
+
+  // Keyboard handling
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+      setKeyboardVisible(true);
+    });
+
+    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+      setKeyboardVisible(false);
+    });
+
+    return () => {
+      keyboardDidShowListener.remove();
+      keyboardDidHideListener.remove();
+    };
+  }, []);
+
+  // Utility functions
+  const updateTextInputSelection = useCallback((start: number, end: number) => {
+    setTimeout(() => {
+      textInputRef.current?.setSelection(start, end);
+    }, SELECTION_TIMEOUT);
+  }, []);
+
+  // Formatting functions
+  const applyFormatting = useCallback(({ prefix, suffix = prefix, defaultText = 'text', name }: FormattingOptions) => {
+    const formatted = formatNoteContent(note, selection, {prefix, suffix, defaultText, name});
+    setNote(formatted.text);
+    updateTextInputSelection(formatted.selection.start, formatted.selection.end);
+  }, [note, selection, updateTextInputSelection]);
+
+  // Formatting actions
+  const formattingActions = useMemo(() => ({
+    bold: () => applyFormatting({ name: "BOLD", prefix: '**', defaultText: 'bold text' }),
+    italic: () => applyFormatting({ name: "ITALIC", prefix: '*', defaultText: 'italic text' }),
+    underline: () => applyFormatting({ name: "UNDERLINE", prefix: '_', defaultText: 'underlined text' }),
+    strikethrough: () => applyFormatting({ name: "STRIKETHROUGH", prefix: '~~', suffix: '~~', defaultText: 'strikethrough text' }),
+    headline1: () => applyFormatting({ name: "H1", prefix: '# ', suffix: '\n', defaultText: 'Headline 1' }),
+    headline2: () => applyFormatting({ name: "H2", prefix: '## ', suffix: '\n', defaultText: 'Headline 2' }),
+    headline3: () => applyFormatting({ name: "H3", prefix: '### ', suffix: '\n', defaultText: 'Headline 3' }),
+    headline4: () => applyFormatting({ name: "H4", prefix: '#### ', suffix: '\n', defaultText: 'Headline 4' }),
+    headline5: () => applyFormatting({ name: "H5", prefix: '##### ', suffix: '\n', defaultText: 'Headline 5' }),
+    headline6: () => applyFormatting({ name: "H6", prefix: '###### ', suffix: '\n', defaultText: 'Headline 6' }),
+    quote: () => applyFormatting({ name: "QUOTE", prefix: '> ', suffix: '\n', defaultText: 'Quote' }),
+    code: () => applyFormatting({ name: "CODE", prefix: '```\n', suffix: '\n```', defaultText: 'Code block' }),
+    link: () => applyFormatting({ name: "LINK", prefix: '[', suffix: '](url)', defaultText: 'Link text' }),
+    bulletList: () => applyFormatting({ name: "BULLET_LIST", prefix: '- ', suffix: '\n', defaultText: 'Bullet point' }),
+    numberedList: () => applyFormatting({ name: "NUMBERED_LIST", prefix: '1. ', defaultText: 'Numbered item' }),
+    checkbox: () => applyFormatting({ name: "CHECKBOX", prefix: '- [x] ', suffix: '\n', defaultText: 'Task' }),
+  }), [applyFormatting]);
+
+  const handleKeyPress = useCallback((e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    if (e.nativeEvent.key !== 'Enter') return;
+
+    const { start } = selection;
+    const continuedNote = continueListAtCursor(note, start);
+    if (!continuedNote) return;
+    e.preventDefault();
+    setTimeout(() => {
+      setNote(continuedNote.text);
+      updateTextInputSelection(continuedNote.selection.start, continuedNote.selection.end);
+    }, SELECTION_TIMEOUT);
+  }, [note, selection, updateTextInputSelection]);
+
+  const handleClickCompare = () => {
+    (user && connectionState?.isConnected && connectionState.isInternetReachable)
+      && navigation.navigate(EnumRouteNames.COMPARE_NOTE_SCREEN, {
+        noteTitle: initialNote.nom_note,
+        id: initialNote.id,
+        supabase_id: initialNote.supabase_id
+      });
+  }
+
+  // Loading state
+  if (isLoading) <Loading />
+
+  // Main render
+  return (
+    <EditModeContext.Provider value={{ editMode, setEditMode }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.container}
+      >
+        <Header
+          title={noteTitle}
+          setTitle={setNoteTitle}
+          handleBackPress={handleBackPress}
+          handleSavePress={handleSavePress}
+          handleComparePress={handleClickCompare}
+          initialNote={initialNote}
+          isExistingNote={isExistingNote}
+          content={note}
+        />
+
+        <CategoriesSelector
+          readOnly={!editMode}
+          onCategorySelect={setCategories}
+          selectedCategories={categories}
+        />
+
+        {editMode && (
+          <TextInput
+            ref={textInputRef}
+            style={[styles.noteInput, { height: inputHeight }]}
+            multiline
+            placeholder="Écrivez votre note ici..."
+            placeholderTextColor={ThemeColor.primary}
+            autoFocus={false}
+            value={note}
+            onChangeText={setNote}
+            textAlignVertical="top"
+            onSelectionChange={handleSelectionChange}
+            onKeyPress={handleKeyPress}
+          />
+        )}
+
+        {editMode && <FormattingToolbar formattingActions={formattingActions} />}
+
+        {!editMode && <MarkdownViewer note={note} />}
+      </KeyboardAvoidingView>
+    </EditModeContext.Provider>
+  );
+}
+
+// Custom hook
+export const useEditMode = () => {
+  const context = useContext(EditModeContext);
+  if (!context) {
+    throw new Error("useEditMode must be used within an EditModeProvider");
+  }
+  return context;
+};
+
+// Styles
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: ThemeColor.background,
+    padding: 2
+  },
+  noteInput: {
+    width: '100%',
+    padding: 16,
+    fontSize: 16,
+    backgroundColor: ThemeColor.background,
+    color: ThemeColor.primary
+  }
+});
