@@ -1,5 +1,9 @@
 # État au 13 décembre 2026
 
+## Travail en cours — concept d’applications (17 décembre 2026)
+
+Branche `feature/app-concept` créée depuis `develop` (`dc60191`). Dans l’en-tête de l’accueil des notes, l’icône à neuf points générée est seule, à gauche de la barre de recherche sur la même ligne. Le composant `AppSwitcher` propose Notemd · Notes et Roadmaps et est aussi disponible dans l’en-tête Roadmaps; le bouton « Accueil » y a été retiré. Le menu indique l’app active; la recherche conserve son style adouci et son libellé français. Aucun build ni test automatisé n’a été lancé pour ces changements ; vérification visuelle sur émulateur restant à faire. `AGENT.md` non suivi reste préservé.
+
 ## Point de reprise — 17 décembre 2026
 
 Dernier commit poussé sur `develop` avant cette mise à jour : `010c412 docs: record offline sync emulator test`. Le parcours création → modification → synchronisation, puis suppression hors ligne → rejeu a été vérifié sur devDebug avec un seul compte ; voir la [session 033](sessions/033-offline-sync-emulator.md). Le stub `return false` a été retiré ; le fichier `src/services/conneciont-service.ts` est revenu à l’état du commit. La note QA a été supprimée et son action DELETE acquittée ; aucun reset de base n’a été fait. `AGENT.md` reste non suivi et doit être préservé.

@@ -9,6 +9,7 @@ export const ui = StyleSheet.create({
   body: {padding: 20, paddingBottom: 42},
   row: {flexDirection: 'row', alignItems: 'center', gap: 12},
   header: {paddingHorizontal: 20, paddingVertical: 10, backgroundColor: ink},
+  appHeaderRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
   back: {
     fontSize: 15,
     fontWeight: '600',
