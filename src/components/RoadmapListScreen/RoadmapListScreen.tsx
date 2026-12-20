@@ -16,6 +16,7 @@ import {WatermelonRoadmapService} from '../../services/watermelon-roadmap-servic
 import {WatermelonRoadmapNodeService} from '../../services/watermelon-roadmap-node-service';
 import Loading from '../Loading/Loading';
 import RoadmapModal from '../RoadmapModal';
+import AppSwitcher from '../AppSwitcher/AppSwitcher';
 
 type RoadmapListRouteProp = RouteProp<
   RootStackParamList,
@@ -99,10 +100,6 @@ export default function RoadmapListScreen({
     navigation.navigate(EnumRouteNames.ROADMAP_CREATE);
   };
 
-  const handleGoBack = () => {
-    navigation.goBack();
-  };
-
   if (isLoading) {
     return <Loading />;
   }
@@ -125,9 +122,9 @@ export default function RoadmapListScreen({
   return (
     <SafeAreaView style={ui.page}>
       <View style={ui.header}>
-        <TouchableOpacity onPress={handleGoBack}>
-          <Text style={ui.back}>‹ Accueil</Text>
-        </TouchableOpacity>
+        <View style={ui.appHeaderRow}>
+          <AppSwitcher navigation={navigation} currentApp="roadmaps" />
+        </View>
       </View>
       <ScrollView>
         <View style={ui.hero}>
