@@ -1,5 +1,9 @@
 # État au 22 décembre 2026
 
+## Mise à jour — design de la vue liste
+
+La vue liste des notes utilise une surface unique par note, un titre lisible sur deux lignes, des catégories en pastilles et une indentation plus légère pour les notes enfants. Les contrôles de tri et de vue reprennent des surfaces douces et la couleur principale. Le stockage et les actions de note n’ont pas changé. Références de design : [Material 3 — listes](https://m3.material.io/components/lists/guidelines) et [Apple HIG — listes et tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables). `git diff --check` et le build Android `:app:assembleDevDebug` passent. Sur l’émulateur API 37, deux notes de démonstration ont été créées, la vue Liste et les notes sont restées présentes après redémarrage de l’application. Voir la [session 043](sessions/043-notes-list-visual-design.md) et la [capture émulateur en vue liste](sessions/043-notes-list-emulator-with-note.png).
+
 ## Mise à jour — contraste du sélecteur d’applications
 
 La refactorisation modulaire et le sélecteur d’applications ont été intégrés dans `develop` par la [PR #6](https://github.com/heritsilavo/notes-md/pull/6), commit local `e16fde0`. La session 042 corrige le menu illisible signalé : les éléments Paper n’utilisent plus l’état désactivé pour indiquer l’application courante, le texte et les icônes ont un contraste explicite, et une coche identifie l’application active. `git diff --check` passe ; aucun test automatisé ni contrôle sur émulateur n’a été exécuté pour cette correction.

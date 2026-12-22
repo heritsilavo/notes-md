@@ -99,40 +99,44 @@ export const NoteTreeItem: React.FC<NoteTreeItemProps> = ({ item }) => {
 
   return (
     <View>
-      <View style={styles.rowWrap}>
-        <View style={[styles.hierarchyBar, { backgroundColor: ThemeColor.primary, opacity: 0.18 }]} />
-        <View style={[styles.row, { backgroundColor, borderColor: ThemeColor.primary + '22', shadowColor: ThemeColor.primary + '33' }]}>
-          {hasChildren ? (
-            <TouchableOpacity onPress={() => setExpanded(value => !value)} style={styles.arrowButton}>
-              <Icon name={expanded ? 'expand-more' : 'chevron-right'} size={26} color={ThemeColor.primary} />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.arrowPlaceholder} />
-          )}
+      <View style={[styles.row, { backgroundColor, borderColor: ThemeColor.primary + '12' }]}>
+        {hasChildren ? (
           <TouchableOpacity
-            style={[styles.noteButton, { backgroundColor, borderColor: ThemeColor.primary + '22' }]}
-            onPress={handlePress}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.noteTitle, { color: textColor }]} numberOfLines={1}>{item.nom_note}</Text>
-            {Array.isArray(item.categorie) && item.categorie.length > 0 && (
-              <View style={styles.categoriesContainer}>
-                {item.categorie.map((category, index) => (
-                  <Text key={`${category}${index}`} style={styles.categoryBadge}>{category}</Text>
-                ))}
-              </View>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.optionsButton}
-            onPress={() => setMenuVisible(true)}
+            onPress={() => setExpanded(value => !value)}
+            style={styles.arrowButton}
             accessibilityRole="button"
-            accessibilityLabel="Options de la note"
-            hitSlop={8}
-          >
-            <Text style={styles.optionsText}>⋯</Text>
+            accessibilityLabel={expanded ? 'Réduire les sous-notes' : 'Développer les sous-notes'}
+            accessibilityState={{expanded}}>
+            <Icon name={expanded ? 'expand-more' : 'chevron-right'} size={22} color={ThemeColor.primary} />
           </TouchableOpacity>
-        </View>
+        ) : (
+          <View style={styles.arrowPlaceholder} />
+        )}
+        <TouchableOpacity
+          style={styles.noteButton}
+          onPress={handlePress}
+          activeOpacity={0.7}>
+          <Text style={[styles.noteTitle, {color: textColor}]} numberOfLines={2}>
+            {item.nom_note}
+          </Text>
+          {Array.isArray(item.categorie) && item.categorie.length > 0 && (
+            <View style={styles.categoriesContainer}>
+              {item.categorie.map((category, index) => (
+                <Text key={`${category}${index}`} style={styles.categoryBadge}>
+                  {category}
+                </Text>
+              ))}
+            </View>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.optionsButton}
+          onPress={() => setMenuVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Options de la note"
+          hitSlop={8}>
+          <Icon name="more-horiz" size={24} color={ThemeColor.primary} />
+        </TouchableOpacity>
       </View>
 
       {expanded && hasChildren && (
@@ -175,90 +179,78 @@ export const NoteTreeItem: React.FC<NoteTreeItemProps> = ({ item }) => {
 };
 
 const styles = StyleSheet.create({
-  rowWrap: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  hierarchyBar: {
-    width: 4,
-    borderRadius: 2,
-    marginRight: 8,
-    marginVertical: 4,
-    alignSelf: 'stretch',
-  },
   row: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 0,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 4,
-    elevation: 2,
-    marginBottom: 4,
+    minHeight: 82,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    shadowColor: ThemeColor.primary,
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
   },
   arrowButton: {
-    marginRight: 6,
-    padding: 2,
-    borderRadius: 16,
-    backgroundColor: ThemeColor.secondary + '22',
+    width: 36,
+    height: 36,
+    marginRight: 10,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.78)',
   },
   arrowPlaceholder: {
-    width: 26,
-    height: 26,
-    marginRight: 6,
+    width: 36,
+    height: 36,
+    marginRight: 10,
   },
   noteButton: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 6,
+    minHeight: 58,
+    paddingVertical: 8,
+    paddingHorizontal: 2,
     justifyContent: 'center',
-    borderWidth: 1,
   },
   optionsButton: {
-    width: 42,
+    width: 40,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  optionsText: {
-    color: ThemeColor.primary,
-    fontSize: 26,
-    lineHeight: 30,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.78)',
+    marginLeft: 8,
   },
   noteTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    letterSpacing: 0.1,
-    marginBottom: 2,
+    lineHeight: 22,
+    marginBottom: 5,
   },
   categoriesContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
-    marginTop: 2,
+    gap: 6,
   },
   categoryBadge: {
-    backgroundColor: '#E0E7FF',
-    color: '#1A365D',
+    backgroundColor: 'rgba(255,255,255,0.78)',
+    color: ThemeColor.primary,
     fontSize: 11,
-    fontWeight: '700',
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    marginRight: 4,
-    marginBottom: 2,
+    fontWeight: '600',
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     overflow: 'hidden',
   },
   childrenContainer: {
-    marginLeft: 32,
+    marginLeft: 20,
     borderLeftWidth: 2,
     borderLeftColor: ThemeColor.primary + '18',
-    paddingLeft: 8,
-    marginTop: 2,
+    paddingLeft: 12,
+    marginTop: 8,
+    marginBottom: 2,
   },
 });

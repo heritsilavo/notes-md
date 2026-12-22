@@ -46,6 +46,7 @@ export function NotesListeWithChilds({ notes }: NotesListeWithChildsProps) {
             )}
             keyExtractor={(item) => item.id}
             style={styles.list}
+            contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
         />
     )
@@ -56,8 +57,11 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: "transparent",
     },
+    content: {
+        paddingBottom: 20,
+    },
     listItemContainer: {
-        paddingHorizontal: 8,
-        paddingVertical: 6,
+        paddingHorizontal: 4,
+        paddingVertical: 5,
     },
 })
