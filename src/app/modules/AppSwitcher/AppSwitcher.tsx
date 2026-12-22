@@ -13,6 +13,12 @@ type Props = {
 export default function AppSwitcher({navigation, currentApp}: Props) {
   const [visible, setVisible] = useState(false);
   const modules = useAppModules();
+  const menuTheme = {
+    colors: {
+      onSurface: ThemeColor.primary,
+      onSurfaceVariant: ThemeColor.primary,
+    },
+  };
 
   const switchTo = (route: EnumRouteNames) => {
     setVisible(false);
@@ -24,6 +30,7 @@ export default function AppSwitcher({navigation, currentApp}: Props) {
       visible={visible}
       onDismiss={() => setVisible(false)}
       contentStyle={styles.menu}
+      theme={menuTheme}
       anchor={
         <TouchableOpacity
           onPress={() => setVisible(true)}
@@ -38,15 +45,25 @@ export default function AppSwitcher({navigation, currentApp}: Props) {
           />
         </TouchableOpacity>
       }>
-      {modules.map(module => (
-        <Menu.Item
-          key={module.id}
-          title={module.label}
-          leadingIcon={module.icon}
-          disabled={currentApp === module.id}
-          onPress={() => switchTo(module.entryRoute)}
-        />
-      ))}
+      {modules.map(module => {
+        const isCurrentApp = currentApp === module.id;
+
+        return (
+          <Menu.Item
+            key={module.id}
+            title={module.label}
+            leadingIcon={module.icon}
+            trailingIcon={isCurrentApp ? 'check' : undefined}
+            titleStyle={[
+              styles.menuItemTitle,
+              isCurrentApp && styles.currentMenuItemTitle,
+            ]}
+            accessibilityLabel={`${module.label}${isCurrentApp ? ', application actuelle' : ''}`}
+            theme={menuTheme}
+            onPress={() => switchTo(module.entryRoute)}
+          />
+        );
+      })}
     </Menu>
   );
 }
@@ -69,5 +86,11 @@ const styles = StyleSheet.create({
   menu: {
     backgroundColor: ThemeColor.background,
     borderRadius: 16,
+  },
+  menuItemTitle: {
+    color: ThemeColor.primary,
+  },
+  currentMenuItemTitle: {
+    fontWeight: '700',
   },
 });

@@ -1,14 +1,14 @@
-# État au 13 décembre 2026
+# État au 22 décembre 2026
 
-## Chantier actif — architecture modulaire
+## Mise à jour — contraste du sélecteur d’applications
 
-La branche `feature/refactorisation` part du merge `446c241` de `develop`. Le plan ordonné est dans [feature-refactorisation.md](plans/feature-refactorisation.md). Le runtime, le registre de modules et les frontières Notes/Roadmaps sont en place; transformations de l’éditeur et formulaire d’étape Roadmap sont isolés et testés. Jest passe (4 suites, 19 tests), ESLint ciblé ne signale aucune erreur. TypeScript garde les six erreurs connues dans `remote-notes-services.ts`. Le build Android devDebug a réussi pour l’émulateur x86_64 avec New Architecture désactivée; l’APK a démarré et SQLite v6 s’est initialisée. CMake avec New Architecture active reste à vérifier sous Windows à cause de la limite de longueur de chemin. `AGENT.md` reste non suivi et préservé. Voir [la session 039](sessions/039-modular-refactor.md).
+La refactorisation modulaire et le sélecteur d’applications ont été intégrés dans `develop` par la [PR #6](https://github.com/heritsilavo/notes-md/pull/6), commit local `e16fde0`. La session 042 corrige le menu illisible signalé : les éléments Paper n’utilisent plus l’état désactivé pour indiquer l’application courante, le texte et les icônes ont un contraste explicite, et une coche identifie l’application active. `git diff --check` passe ; aucun test automatisé ni contrôle sur émulateur n’a été exécuté pour cette correction.
 
-Mise à jour : `NotesList` est découpé entre contrôles, préférences, tri pur et rendu. Les tests complets passent maintenant (5 suites, 21 tests); TypeScript garde uniquement ses six erreurs préexistantes dans `remote-notes-services.ts`. Voir [la session 040](sessions/040-notes-list-extraction.md).
+## Architecture modulaire — intégrée (20 décembre 2026)
 
-Suite : `WaitingActionList` sépare l’orchestration, les cartes, les dialogues et les informations de présentation pures. Jest passe (6 suites, 25 tests) et ESLint ciblé passe; les seules erreurs TypeScript restent les six erreurs Supabase déjà présentes. Voir [la session 041](sessions/041-waiting-actions-extraction.md).
+La [PR #6](https://github.com/heritsilavo/notes-md/pull/6) a intégré le registre d’applications, l’assemblage runtime et le découpage des écrans Notes/Roadmaps dans `develop`. Jest passe (6 suites, 25 tests) et ESLint ciblé ne signale aucune erreur. TypeScript conserve six erreurs préexistantes dans `remote-notes-services.ts`. Le build Android devDebug x86_64 et son lancement sur émulateur ont été vérifiés avec New Architecture désactivée. Voir les [sessions 039](sessions/039-modular-refactor.md), [040](sessions/040-notes-list-extraction.md) et [041](sessions/041-waiting-actions-extraction.md).
 
-## Travail en cours — concept d’applications (17 décembre 2026)
+## Historique — concept d’applications initial (17 décembre 2026)
 
 Branche `feature/app-concept` créée depuis `develop` (`dc60191`). Dans l’en-tête de l’accueil des notes, l’icône à neuf points générée est seule, à gauche de la barre de recherche sur la même ligne. Le composant `AppSwitcher` propose Notemd · Notes et Roadmaps et est aussi disponible dans l’en-tête Roadmaps; le bouton « Accueil » y a été retiré. Le menu indique l’app active; la recherche conserve son style adouci et son libellé français. Aucun build ni test automatisé n’a été lancé pour ces changements ; vérification visuelle sur émulateur restant à faire. `AGENT.md` non suivi reste préservé.
 
