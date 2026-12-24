@@ -21,5 +21,6 @@ export type RootStackParamList = {
   [EnumRouteNames.ROADMAP_DETAIL]: {
     roadmapId: string;
   };
+  [EnumRouteNames.FINANCE]: undefined;
   [EnumRouteNames.AUTH]: undefined;
 };

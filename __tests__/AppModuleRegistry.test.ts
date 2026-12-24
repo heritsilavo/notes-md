@@ -5,8 +5,8 @@ const Placeholder = () => null;
 
 function moduleDefinition(
   id: string,
-  entryRoute: EnumRouteNames,
-  routes: EnumRouteNames[] = [entryRoute],
+  entryRoute: AppModuleDefinition['entryRoute'],
+  routes: AppModuleDefinition['entryRoute'][] = [entryRoute],
 ): AppModuleDefinition {
   return {
     id,

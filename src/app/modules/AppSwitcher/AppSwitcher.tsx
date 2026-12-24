@@ -7,7 +7,7 @@ import {useAppModules} from '../AppModuleContext';
 
 type Props = {
   navigation: any;
-  currentApp: 'notes' | 'roadmaps';
+  currentApp: 'notes' | 'roadmaps' | 'finance';
 };
 
 export default function AppSwitcher({navigation, currentApp}: Props) {
@@ -37,7 +37,7 @@ export default function AppSwitcher({navigation, currentApp}: Props) {
           style={styles.button}
           accessibilityRole="button"
           accessibilityLabel="Changer d’application"
-          accessibilityHint="Choisir Notemd ou Roadmaps">
+          accessibilityHint="Choisir Notes, Roadmaps ou Finance">
           <Image
             source={require('../../../../icons/generated/app-switcher-9dots.png')}
             style={styles.icon}

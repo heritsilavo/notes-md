@@ -13,6 +13,7 @@ jest.mock('../src/modules/notes/screens/CompareNoteScreen/CompareNoteScreen', ()
 jest.mock('../src/modules/roadmaps/screens/RoadmapListScreen/RoadmapListScreen', () => () => null);
 jest.mock('../src/modules/roadmaps/screens/RoadmapCreateScreen/RoadmapCreateScreen', () => () => null);
 jest.mock('../src/modules/roadmaps/screens/RoadmapDetailScreen/RoadmapDetailScreen', () => () => null);
+jest.mock('../src/modules/finance/navigation/FinanceNavigator', () => () => null);
 jest.mock('../src/components/AuthScreen/AuthScreen', () => () => null);
 jest.mock('../src/components/AuthScreen/BiometricLockScreen', () => () => null);
 

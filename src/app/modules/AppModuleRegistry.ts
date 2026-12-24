@@ -1,8 +1,11 @@
 import type {ComponentType} from 'react';
 import {EnumRouteNames} from '../../types/enum-route-names';
+import type {RootStackParamList} from '../../types/root-stack-param-list';
+
+type ModuleRouteName = Extract<EnumRouteNames, keyof RootStackParamList>;
 
 export type AppModuleScreen = {
-  name: EnumRouteNames;
+  name: ModuleRouteName;
   component: ComponentType<any>;
 };
 
@@ -10,7 +13,7 @@ export type AppModuleDefinition = {
   id: string;
   label: string;
   icon: string;
-  entryRoute: EnumRouteNames;
+  entryRoute: ModuleRouteName;
   screens: readonly AppModuleScreen[];
 };
 
