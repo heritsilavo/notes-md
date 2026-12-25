@@ -1,6 +1,7 @@
 import {addMoneyMGA, asMoneyMGA} from './money';
 import type {MoneyMGA} from './money';
 import {containsInstant, getWeekRangeForInstant} from './periods';
+import {sameCategory} from './categories';
 import type {
   BalanceResult,
   FinancialAccount,
@@ -100,7 +101,7 @@ export function calculateWeeklySpending(
     if (
       transaction.type !== 'expense' ||
       transaction.status !== 'effective' ||
-      (options.categoryId !== undefined && transaction.categoryId !== options.categoryId) ||
+      (options.categoryId !== undefined && !sameCategory(transaction.categoryId, options.categoryId)) ||
       !containsInstant(range, transaction.occurredAt)
     ) {
       continue;

@@ -5,6 +5,9 @@ import {NavigationProp, ParamListBase, useIsFocused} from '@react-navigation/nat
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button, Card, Dialog, Divider, Portal, RadioButton, SegmentedButtons, Text, TextInput} from 'react-native-paper';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
+import FinanceCategorySelector from '../../components/FinanceCategorySelector/FinanceCategorySelector';
+import {useFinanceCategories} from '../../hooks/useFinanceCategories';
+import {categoryLabel, normalizeCategoryName} from '../../domain/categories';
 import {asISODateTime} from '../../domain/types';
 import {calculateAccountBalance} from '../../domain/calculations';
 import {calculateSavingsBalances} from '../../domain/savings-calculations';
@@ -19,6 +22,7 @@ type EntryMode = 'effective' | 'planned';
 
 export default function FinanceOperationsScreen({navigation}: Props) {
   const focused = useIsFocused();
+  const {categories, ranked, refresh: refreshCategories, createCategory} = useFinanceCategories();
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [planned, setPlanned] = useState<PlannedFinancialTransaction[]>([]);
@@ -54,6 +58,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
       FinanceLocalService.getPlannedTransactions(),
       FinanceLocalService.getSavingsGoals(),
       FinanceLocalService.getSavingsAllocationEvents(),
+      refreshCategories(),
     ]);
     setAccounts(nextAccounts);
     setTransactions(nextTransactions);
@@ -66,7 +71,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
     if (!destinationAccountId && nextAccounts.length > 1) {
       setDestinationAccountId(nextAccounts.find(item => item.id !== nextAccounts[0].id)?.id ?? '');
     }
-  }, [accountId, destinationAccountId]);
+  }, [accountId, destinationAccountId, refreshCategories]);
 
   useEffect(() => {
     if (focused) {
@@ -281,12 +286,12 @@ export default function FinanceOperationsScreen({navigation}: Props) {
   };
 
   const filteredTransactions = transactions.filter(transaction => {
-    const query = search.trim().toLocaleLowerCase();
+    const query = normalizeCategoryName(search);
     if (!query) {
       return true;
     }
-    const fields = [transaction.description ?? '', transaction.categoryId ?? '', transactionLabel(transaction.type)];
-    return fields.some(field => field.toLocaleLowerCase().includes(query));
+    const fields = [transaction.description ?? '', categoryLabel(transaction.categoryId, categories), transactionLabel(transaction.type)];
+    return fields.some(field => normalizeCategoryName(field).includes(query));
   });
 
   const visibleAccounts = accounts.filter(item => item.active);
@@ -353,7 +358,8 @@ export default function FinanceOperationsScreen({navigation}: Props) {
               />
             ) : null}
             <TextInput label="Montant (Ar)" value={amount} onChangeText={setAmount} keyboardType="number-pad" mode="outlined" />
-            {type === 'expense' ? <TextInput label="Catégorie" value={category} onChangeText={setCategory} mode="outlined" /> : null}
+            {type === 'expense' ? <FinanceCategorySelector value={category} onChange={id => setCategory(id ?? '')}
+              categories={categories} ranked={ranked} onCreate={createCategory} /> : null}
             <TextInput label="Description (facultative)" value={description} onChangeText={setDescription} mode="outlined" />
             <Text variant="labelLarge">{mode === 'planned' && type !== 'transfer' ? 'Date prévue' : 'Date de l’opération'}</Text>
             <Button mode="outlined" onPress={() => setDatePickerVisible(true)}>
@@ -422,7 +428,8 @@ export default function FinanceOperationsScreen({navigation}: Props) {
               <View style={styles.row}>
                 <View style={styles.description}>
                   <Text>{item.description || transactionLabel(item.type)}</Text>
-                  <Text variant="bodySmall" style={styles.muted}>{formatFinanceDate(item.dueAt)} · Prévu</Text>
+                  <Text variant="bodySmall" style={styles.muted}>{formatFinanceDate(item.dueAt)} · Prévu
+                    {item.categoryId ? ` · ${categoryLabel(item.categoryId, categories)}` : ''}</Text>
                 </View>
                 <Text>{formatMoneyMGA(item.amountMGA)}</Text>
               </View>
@@ -442,7 +449,9 @@ export default function FinanceOperationsScreen({navigation}: Props) {
               <View style={styles.row}>
                 <View style={styles.description}>
                   <Text>{transaction.description || transactionLabel(transaction.type)}</Text>
-                  <Text variant="bodySmall" style={styles.muted}>{formatFinanceDate(transaction.occurredAt)} · {transactionLabel(transaction.type)}{transaction.status === 'cancelled' ? ' · Annulée' : ''}</Text>
+                  <Text variant="bodySmall" style={styles.muted}>{formatFinanceDate(transaction.occurredAt)} · {transactionLabel(transaction.type)}
+                    {transaction.categoryId ? ` · ${categoryLabel(transaction.categoryId, categories)}` : ''}
+                    {transaction.status === 'cancelled' ? ' · Annulée' : ''}</Text>
                 </View>
                 <Text>{formatMoneyMGA(transaction.amountMGA)}</Text>
               </View>
@@ -491,7 +500,8 @@ export default function FinanceOperationsScreen({navigation}: Props) {
           <Dialog.ScrollArea>
             <ScrollView contentContainerStyle={styles.form}>
               <TextInput label="Montant (Ar)" value={editAmount} onChangeText={setEditAmount} keyboardType="number-pad" mode="outlined" />
-              {editing?.type === 'expense' ? <TextInput label="Catégorie" value={editCategory} onChangeText={setEditCategory} mode="outlined" /> : null}
+              {editing?.type === 'expense' ? <FinanceCategorySelector value={editCategory} onChange={id => setEditCategory(id ?? '')}
+                categories={categories} ranked={ranked} onCreate={createCategory} /> : null}
               <TextInput label="Description" value={editDescription} onChangeText={setEditDescription} mode="outlined" />
               <Button mode="outlined" onPress={() => setEditDatePickerVisible(true)}>{formatFinanceDate(editDate.toISOString())}</Button>
               <TextInput label="Motif de correction (obligatoire)" value={editReason} onChangeText={setEditReason} mode="outlined" multiline />

@@ -51,7 +51,9 @@ Montant attendu, jour de versement, compte destinataire et règle de cycle, tous
 
 ## Relations et persistance
 
-Le schéma WatermelonDB v8 contient les tables P1 et les tables `finance_savings_goals`, `finance_savings_allocation_events`, `finance_planned_savings_allocations` et `finance_recurring_rules`. Les colonnes locales indexées soutiennent les recherches par compte, objectif, occurrence et événement lié.
+Depuis le schéma v10, `finance_categories` conserve les catégories personnalisées. Le catalogue de 22 catégories prédéfinies est fourni par le code. Les transactions, opérations prévues, enveloppes et règles récurrentes conservent leurs références locales. Les valeurs historiques textuelles sont comparées aux identifiants normalisés sans réécriture. Les catégories personnalisées sont incluses dans l’export JSON Finance. Voir la [décision 017](../decisions/017-finance-categories.md).
+
+Le schéma WatermelonDB v10 conserve les tables P1, les tables P2 `finance_savings_goals`, `finance_savings_allocation_events`, `finance_planned_savings_allocations` et `finance_recurring_rules`, ainsi que les tables P3. Les colonnes locales indexées soutiennent les recherches par compte, objectif, occurrence et événement lié.
 
 Les identifiants WatermelonDB sont locaux. Un futur identifiant distant doit rester distinct et ne sera nécessaire que si une synchronisation Finance est adoptée. Aucune table ou relation ne doit reprendre les IDs de notes ou détourner waiting_action.
 

@@ -5,6 +5,8 @@ Date : 22 décembre 2026
 
 Mise à jour du 23 décembre : la migration additive v8 → v9 a aussi été exécutée sur émulateur Android avec une base synthétique contenant une note, un compte et une transaction. SQLite est passé de `user_version=8` à `user_version=9`, les trois enregistrements ont été conservés et les tables P3 ont été créées. Voir la [session 057](../sessions/057-finance-migration-v8-v9.md).
 
+La migration v9 → v10 ajoute `finance_categories`. Une fixture synthétique sur émulateur a conservé compte, dépense et enveloppe avec des catégories textuelles. SQLite est intègre après migration et le calcul hebdomadaire reste cohérent. Voir la [session 065](../sessions/065-finance-categories.md).
+
 ## Risques à résoudre
 
 | Priorité | Risque | Impact | Traitement requis |

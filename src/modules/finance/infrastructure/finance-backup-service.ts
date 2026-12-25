@@ -14,6 +14,7 @@ const FINANCE_TABLES = [
   'finance_savings_allocation_events',
   'finance_planned_savings_allocations',
   'finance_recurring_rules',
+  'finance_categories',
   'finance_activities',
   'finance_activity_cycles',
   'finance_cycle_headcount_events',
