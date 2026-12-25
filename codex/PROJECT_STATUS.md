@@ -1,5 +1,9 @@
 # État au 24 décembre 2026
 
+## Catégories Finance
+
+Le catalogue local propose 22 catégories et six suggestions classées selon l’usage. Les créations personnalisées sont persistées dans le schéma v10, incluses dans l’export JSON et utilisables dans les opérations, enveloppes et charges récurrentes. Les calculs reconnaissent les anciens libellés. Voir la [décision 017](decisions/017-finance-categories.md) et les résultats de la [session 065](sessions/065-finance-categories.md).
+
 ## Recette globale Finance Android
 
 Le [plan de recette](FINANCE/06-recette-globale.md) couvre P1 à P5. Les parcours ont été exécutés en `devDebug` sur un paquet isolé et le paquet standard `com.notemd.dev` a été mis à jour avec conservation de ses données. Les corrections portent sur la confirmation du solde d’ouverture, les erreurs de saisie d’activité et l’ordre des événements d’une même journée.

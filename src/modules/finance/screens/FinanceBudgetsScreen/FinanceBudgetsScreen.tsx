@@ -11,6 +11,9 @@ import {getWeekStartLocalDateForInstant} from '../../domain/periods';
 import {calculateEnvelope, calculateWeeklySpending} from '../../domain/calculations';
 import {formatMoneyMGA} from '../../format-finance';
 import type {FinancialTransaction, WeeklyBudget} from '../../domain/types';
+import FinanceCategorySelector from '../../components/FinanceCategorySelector/FinanceCategorySelector';
+import {useFinanceCategories} from '../../hooks/useFinanceCategories';
+import {categoryLabel} from '../../domain/categories';
 
 type Props = {navigation: NavigationProp<ParamListBase>};
 
@@ -24,12 +27,14 @@ function shiftWeek(weekStart: string, offset: number): LocalDate {
 
 export default function FinanceBudgetsScreen({navigation}: Props) {
   const focused = useIsFocused();
+  const {categories, ranked, refresh: refreshCategories, createCategory} = useFinanceCategories();
   const [weekStart, setWeekStart] = useState(() =>
     asWeekStartLocalDate(getWeekStartLocalDateForInstant(asISODateTime(new Date()))),
   );
   const [budgets, setBudgets] = useState<WeeklyBudget[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [category, setCategory] = useState('');
+  const [editingId, setEditingId] = useState<string | undefined>();
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
 
@@ -37,10 +42,11 @@ export default function FinanceBudgetsScreen({navigation}: Props) {
     const [allBudgets, allTransactions] = await Promise.all([
       FinanceLocalService.getWeeklyBudgets(),
       FinanceLocalService.getTransactions(),
+      refreshCategories(),
     ]);
     setBudgets(allBudgets.filter(item => item.weekStart === weekStart));
     setTransactions(allTransactions);
-  }, [weekStart]);
+  }, [weekStart, refreshCategories]);
 
   useEffect(() => {
     if (focused) {
@@ -53,7 +59,7 @@ export default function FinanceBudgetsScreen({navigation}: Props) {
     const normalized = amount.replace(/[\s\u00a0]/g, '');
     const parsed = Number(normalized);
     if (!category.trim()) {
-      setError('Saisis une catégorie.');
+      setError('Choisis une catégorie.');
       return;
     }
     if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(parsed)) {
@@ -65,8 +71,9 @@ export default function FinanceBudgetsScreen({navigation}: Props) {
         weekStart,
         categoryId: category.trim(),
         allocatedMGA: asNonNegativeAmountMGA(parsed),
-      });
+      }, editingId);
       setCategory('');
+      setEditingId(undefined);
       setAmount('');
       await load();
     } catch (saveError) {
@@ -75,8 +82,17 @@ export default function FinanceBudgetsScreen({navigation}: Props) {
   };
 
   const selectBudget = (budget: WeeklyBudget) => {
+    setEditingId(budget.id);
     setCategory(budget.categoryId);
     setAmount(String(budget.allocatedMGA));
+  };
+
+  const changeWeek = (offset: number) => {
+    setWeekStart(current => shiftWeek(current, offset));
+    setEditingId(undefined);
+    setCategory('');
+    setAmount('');
+    setError('');
   };
 
   return (
@@ -85,17 +101,19 @@ export default function FinanceBudgetsScreen({navigation}: Props) {
         <Text variant="headlineSmall" style={styles.title}>Enveloppes hebdomadaires</Text>
         <Text style={styles.muted}>Les enveloppes sont des plafonds, pas des comptes ni des dépenses.</Text>
         <View style={styles.weekNavigation}>
-          <Button onPress={() => setWeekStart(current => shiftWeek(current, -1))}>← Semaine précédente</Button>
+          <Button onPress={() => changeWeek(-1)}>← Semaine précédente</Button>
           <Text variant="titleMedium">Dès le {weekStart}</Text>
-          <Button onPress={() => setWeekStart(current => shiftWeek(current, 1))}>Suivante →</Button>
+          <Button onPress={() => changeWeek(1)}>Suivante →</Button>
         </View>
         <Card style={styles.card}>
           <Card.Content style={styles.form}>
             <Text variant="titleMedium">Ajouter ou modifier une enveloppe</Text>
-            <TextInput label="Catégorie" value={category} onChangeText={setCategory} mode="outlined" />
+            <FinanceCategorySelector value={category} onChange={id => setCategory(id ?? '')}
+              categories={categories} ranked={ranked} onCreate={createCategory} />
             <TextInput label="Allocation (Ar)" value={amount} onChangeText={setAmount} keyboardType="number-pad" mode="outlined" />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button mode="contained" onPress={save}>Enregistrer l’enveloppe</Button>
+            {editingId ? <Button onPress={() => {setEditingId(undefined); setCategory(''); setAmount('');}}>Annuler la modification</Button> : null}
           </Card.Content>
         </Card>
 
@@ -109,7 +127,7 @@ export default function FinanceBudgetsScreen({navigation}: Props) {
             <Card key={budget.id} style={styles.card} onPress={() => selectBudget(budget)}>
               <Card.Content>
                 <View style={styles.row}>
-                  <Text variant="titleMedium">{budget.categoryId}</Text>
+                  <Text variant="titleMedium">{categoryLabel(budget.categoryId, categories)}</Text>
                   <Text>{formatMoneyMGA(summary.remainingMGA)} restant</Text>
                 </View>
                 <Text style={styles.muted}>

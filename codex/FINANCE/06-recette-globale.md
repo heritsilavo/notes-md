@@ -6,6 +6,18 @@ Valider Finance P1 à P5 sur Android en `devDebug`, avec des données synthétiq
 
 L’APK standard peut être remplacé par une installation `adb install -r`. Les saisies de recette se font dans un paquet Android isolé construit depuis le même code. Le profil Android temporaire initial a saturé l’émulateur et a été retiré au redémarrage. Seul le paquet créé pour la recette peut être désinstallé à la fin. Le module Finance reste local, sans synchronisation ni restauration depuis l’export.
 
+## Catégories locales — validation complémentaire
+
+| Scénario | Critère |
+| --- | --- |
+| A | Les six suggestions apparaissent sans historique et sont sélectionnables directement. |
+| B | Taxi de 10 000 Ar dans Transport et enveloppe de 30 000 Ar de la même semaine donnent 20 000 Ar restants. |
+| C | Une catégorie personnalisée reste disponible dans les autres formulaires après redémarrage. |
+| D | Transport, transport et TRANSPORT désignent la même catégorie. Une suggestion proche demande un choix explicite. |
+| E | Les catégories textuelles historiques restent lisibles et participent aux calculs des enveloppes. |
+
+Le compte rendu de la [session 065](../sessions/065-finance-categories.md) détaille les contrôles réellement exécutés et les vérifications restantes.
+
 ## Préparation et critères
 
 | ID | Contrôle | Résultat attendu |

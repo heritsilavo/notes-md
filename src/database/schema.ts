@@ -1,7 +1,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb'
 
 export const schema = appSchema({
-  version: 9,
+  version: 10,
   tables: [
     tableSchema({
       name: 'notes',
@@ -174,6 +174,15 @@ export const schema = appSchema({
         { name: 'category_id', type: 'string', isOptional: true },
         { name: 'description', type: 'string' },
         { name: 'active', type: 'boolean' },
+      ],
+    }),
+    tableSchema({
+      name: 'finance_categories',
+      columns: [
+        { name: 'category_key', type: 'string', isIndexed: true },
+        { name: 'name', type: 'string' },
+        { name: 'icon', type: 'string' },
+        { name: 'color', type: 'string' },
       ],
     }),
     tableSchema({

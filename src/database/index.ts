@@ -26,6 +26,7 @@ import FinanceCycleCostModel from '../models/FinanceCycleCostModel'
 import FinanceStockItemModel from '../models/FinanceStockItemModel'
 import FinanceStockMovementModel from '../models/FinanceStockMovementModel'
 import FinanceEquipmentModel from '../models/FinanceEquipmentModel'
+import FinanceCategoryModel from '../models/FinanceCategoryModel'
 
 const adapter = new SQLiteAdapter({
   schema,
@@ -60,5 +61,6 @@ export const database = new Database({
     FinanceStockItemModel,
     FinanceStockMovementModel,
     FinanceEquipmentModel,
+    FinanceCategoryModel,
   ]
 })

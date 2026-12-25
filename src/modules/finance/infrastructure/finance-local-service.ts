@@ -11,6 +11,7 @@ import FinancialAuditEventModel from '../../../models/FinancialAuditEventModel';
 import FinancialPlannedTransactionModel from '../../../models/FinancialPlannedTransactionModel';
 import FinancialTransactionModel from '../../../models/FinancialTransactionModel';
 import {calculateAccountBalance} from '../domain/calculations';
+import {sameCategory} from '../domain/categories';
 import {asMoneyMGA, asNonNegativeAmountMGA, asPositiveAmountMGA} from '../domain/money';
 import {calculateSavingsBalances, calculateSavingsOverview} from '../domain/savings-calculations';
 import {advanceRecurringDate, recurringDateToInstant} from '../domain/recurring';
@@ -1275,7 +1276,7 @@ export const FinanceLocalService = {
     return models.map(budgetToDomain);
   },
 
-  async saveWeeklyBudget(input: Omit<WeeklyBudget, 'id'>): Promise<WeeklyBudget> {
+  async saveWeeklyBudget(input: Omit<WeeklyBudget, 'id'>, editingId?: string): Promise<WeeklyBudget> {
     const weekStart = asWeekStartLocalDate(input.weekStart);
     if (!input.categoryId.trim()) {
       throw new Error('Le budget doit avoir une catégorie.');
@@ -1284,12 +1285,24 @@ export const FinanceLocalService = {
     const collection = database.get<FinanceWeeklyBudgetModel>('finance_weekly_budgets');
     let saved!: FinanceWeeklyBudgetModel;
     await database.write(async () => {
-      const matches = await collection.query(
-        Q.where('week_start', weekStart),
-        Q.where('category_id', input.categoryId),
-      ).fetch();
-      if (matches[0]) {
-        saved = await matches[0].update(model => {
+      const weekBudgets = await collection.query(Q.where('week_start', weekStart)).fetch();
+      const matches = weekBudgets.filter(model => sameCategory(model.category_id, input.categoryId));
+      const editing = editingId ? weekBudgets.find(model => model.id === editingId) : undefined;
+      if (editingId && !editing) {
+        throw new Error('Cette enveloppe ne fait pas partie de la semaine sélectionnée.');
+      }
+      if (editing && !sameCategory(editing.category_id, input.categoryId) && matches.length) {
+        throw new Error('Une enveloppe existe déjà pour cette catégorie et cette semaine.');
+      }
+      if (!editing && matches.length > 1) {
+        throw new Error('Plusieurs enveloppes historiques correspondent. Sélectionne celle à modifier.');
+      }
+      const target = editing ?? matches[0];
+      if (target) {
+        saved = await target.update(model => {
+          if (!sameCategory(model.category_id, input.categoryId)) {
+            model.category_id = input.categoryId;
+          }
           model.allocated_mga = amount;
         });
       } else {

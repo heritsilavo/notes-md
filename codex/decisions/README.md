@@ -17,3 +17,5 @@ Décision Finance P4 (014) : export JSON versionné des 19 tables Finance v9 via
 Décision Finance P5 (015) : barre inférieure Accueil, Opérations, Comptes, Épargne et Plus. Les fonctions secondaires sont accessibles depuis Plus. La réalisation est vérifiée sur émulateur Android. Voir [015 — Navigation mobile Finance](015-finance-bottom-navigation.md) et la [session 062](../sessions/062-finance-p5-bottom-navigation.md).
 
 Décision Finance (016) — les achats liés au stock et la clôture respectent la précision journalière des saisies d’activité. Voir [016 — Dates journalières des activités Finance](016-finance-day-based-events.md).
+
+Décision Finance (017) — catalogue local, catégories personnalisées et comparaison compatible avec les valeurs historiques. Voir [017 — Catalogue local des catégories Finance](017-finance-categories.md).

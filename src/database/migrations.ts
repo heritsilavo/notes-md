@@ -274,5 +274,19 @@ export const migrations = schemaMigrations({
         }),
       ],
     },
+    {
+      toVersion: 10,
+      steps: [
+        createTable({
+          name: 'finance_categories',
+          columns: [
+            { name: 'category_key', type: 'string', isIndexed: true },
+            { name: 'name', type: 'string' },
+            { name: 'icon', type: 'string' },
+            { name: 'color', type: 'string' },
+          ],
+        }),
+      ],
+    },
   ],
 })

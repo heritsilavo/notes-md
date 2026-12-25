@@ -8,6 +8,9 @@ import {asLocalDate} from '../../domain/types';
 import type {FinancialAccount, RecurringCadence} from '../../domain/types';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import {formatMoneyMGA} from '../../format-finance';
+import FinanceCategorySelector from '../../components/FinanceCategorySelector/FinanceCategorySelector';
+import {useFinanceCategories} from '../../hooks/useFinanceCategories';
+import {categoryLabel} from '../../domain/categories';
 
 type Props = {navigation: NavigationProp<ParamListBase>};
 
@@ -19,6 +22,7 @@ function dateAfterDays(days: number): string {
 
 export default function FinanceRecurringScreen({navigation}: Props) {
   const focused = useIsFocused();
+  const {categories, ranked, refresh: refreshCategories, createCategory} = useFinanceCategories();
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [rules, setRules] = useState<Awaited<ReturnType<typeof FinanceLocalService.getRecurringRules>>>([]);
   const [planned, setPlanned] = useState<Awaited<ReturnType<typeof FinanceLocalService.getPlannedTransactions>>>([]);
@@ -39,6 +43,7 @@ export default function FinanceRecurringScreen({navigation}: Props) {
       FinanceLocalService.getAccounts(),
       FinanceLocalService.getRecurringRules(),
       FinanceLocalService.getPlannedTransactions(),
+      refreshCategories(),
     ]);
     setAccounts(nextAccounts);
     setRules(nextRules);
@@ -46,7 +51,7 @@ export default function FinanceRecurringScreen({navigation}: Props) {
     if (!accountId) {
       setAccountId(nextAccounts.find(item => item.active)?.id ?? '');
     }
-  }, [accountId]);
+  }, [accountId, refreshCategories]);
 
   useEffect(() => {
     if (focused) {
@@ -168,7 +173,8 @@ export default function FinanceRecurringScreen({navigation}: Props) {
             />
             <TextInput label="Répéter chaque (périodes)" value={intervalCount} onChangeText={setIntervalCount} keyboardType="number-pad" mode="outlined" />
             <TextInput label="Prochaine échéance (AAAA-MM-JJ)" value={nextDueOn} onChangeText={setNextDueOn} mode="outlined" />
-            <TextInput label="Catégorie (facultative)" value={categoryId} onChangeText={setCategoryId} mode="outlined" />
+            <FinanceCategorySelector value={categoryId} onChange={id => setCategoryId(id ?? '')}
+              categories={categories} ranked={ranked} onCreate={createCategory} optional />
             <Text variant="titleSmall">Compte prévu</Text>
             <RadioButton.Group value={accountId} onValueChange={setAccountId}>
               {accounts.filter(account => account.active).map(account => (
@@ -217,7 +223,7 @@ export default function FinanceRecurringScreen({navigation}: Props) {
               </Text>
               <Text style={styles.muted}>
                 {accounts.find(account => account.id === rule.accountId)?.name ?? 'Compte introuvable'}
-                {rule.categoryId ? ` · ${rule.categoryId}` : ''}
+                {rule.categoryId ? ` · ${categoryLabel(rule.categoryId, categories)}` : ''}
               </Text>
               {rule.active && rule.amountMGA === null ? (
                 <View style={styles.form}>
