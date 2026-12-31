@@ -16,7 +16,7 @@ Finance P1–P3 est stocké localement dans WatermelonDB/SQLite. L’utilisateur
 - Laisser Android proposer la destination avec le Storage Access Framework ; ne demander aucune permission générale de stockage.
 - Signaler dans l’interface que le fichier JSON n’est pas chiffré et laisser l’utilisateur choisir son emplacement.
 - Ne pas ajouter de synchronisation distante à cette phase.
-- Ne pas ajouter implicitement une fonction d’import ou de restauration ; la traiter comme une décision distincte si elle est demandée.
+- Ne pas ajouter implicitement une fonction d’import ou de restauration ; la traiter comme une décision distincte si elle est demandée. Demandée depuis : voir la [décision 022](022-finance-backup-restore.md).
 
 ## Conséquences
 

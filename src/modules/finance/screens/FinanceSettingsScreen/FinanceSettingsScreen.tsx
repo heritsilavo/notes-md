@@ -6,9 +6,11 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button, Card, RadioButton, Text, TextInput} from 'react-native-paper';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import {FinanceBackupService} from '../../infrastructure/finance-backup-service';
+import type {FinanceBackup} from '../../infrastructure/finance-backup-service';
+import FinanceFormModal from '../../components/FinanceFormModal/FinanceFormModal';
 import {getPayCycleRangeForInstant} from '../../domain/periods';
 import {asISODateTime} from '../../domain/types';
-import {formatLocalDate, formatMoneyMGA} from '../../format-finance';
+import {formatFinanceDate, formatLocalDate, formatMoneyMGA} from '../../format-finance';
 import type {FinancialAccount} from '../../domain/types';
 import type {FinanceSettings} from '../../infrastructure/finance-local-service';
 
@@ -31,6 +33,10 @@ export default function FinanceSettingsScreen({navigation}: Props) {
   const [message, setMessage] = useState('');
   const [isExportingBackup, setIsExportingBackup] = useState(false);
   const [backupMessage, setBackupMessage] = useState('');
+  const [isPickingBackup, setIsPickingBackup] = useState(false);
+  const [pendingBackup, setPendingBackup] = useState<FinanceBackup | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
   const [backupMessageKind, setBackupMessageKind] = useState<'success' | 'info' | 'error'>('info');
 
   const load = useCallback(async () => {
@@ -105,12 +111,52 @@ export default function FinanceSettingsScreen({navigation}: Props) {
     }
   };
 
+  const pickBackup = async () => {
+    setBackupMessage('');
+    setBackupMessageKind('info');
+    setRestoreError('');
+    setIsPickingBackup(true);
+    try {
+      const backup = await FinanceBackupService.pickBackup();
+      setPendingBackup(backup);
+      if (!backup) {
+        setBackupMessage('Restauration annulée.');
+      }
+    } catch (error) {
+      setBackupMessageKind('error');
+      setBackupMessage(error instanceof Error ? error.message : 'Impossible de lire cette sauvegarde.');
+    } finally {
+      setIsPickingBackup(false);
+    }
+  };
+
+  const restoreBackup = async () => {
+    if (!pendingBackup || isRestoring) {
+      return;
+    }
+    setRestoreError('');
+    setIsRestoring(true);
+    try {
+      await FinanceBackupService.restoreBackup(pendingBackup);
+    } catch (error) {
+      setRestoreError(error instanceof Error ? error.message : 'Restauration impossible.');
+      setIsRestoring(false);
+      return;
+    }
+    setPendingBackup(null);
+    setIsRestoring(false);
+    setMessage('');
+    setBackupMessageKind('success');
+    setBackupMessage('Sauvegarde restaurée. Tes données Finance ont été remplacées.');
+    load().catch(() => setMessage('Impossible de charger les paramètres.'));
+  };
+
   const cycle = getPayCycleRangeForInstant(asISODateTime(new Date()), settings.payDay, settings.timeZone);
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineSmall" style={styles.title}>Paramètres Finance</Text>
-        <FinanceScreenIntro text="Renseigne ici ton jour de paie et ton salaire prévu pour suivre ton cycle, et exporte une sauvegarde de tes données Finance." />
+        <FinanceScreenIntro text="Renseigne ici ton jour de paie et ton salaire prévu pour suivre ton cycle, et exporte ou restaure une sauvegarde de tes données Finance." />
         <Card style={styles.card}>
           <Card.Content style={styles.form}>
             <Text variant="titleMedium">Cycle de paie</Text>
@@ -160,9 +206,20 @@ export default function FinanceSettingsScreen({navigation}: Props) {
                 mode="outlined"
                 icon="content-save-outline"
                 loading={isExportingBackup}
-                disabled={isExportingBackup}
+                disabled={isExportingBackup || isPickingBackup}
                 onPress={exportBackup}>
                 Exporter une sauvegarde
+              </Button>
+              <Text variant="bodySmall" style={styles.muted}>
+                Sur un nouveau téléphone, ou après une erreur, restaure un fichier exporté pour retrouver tes données.
+              </Text>
+              <Button
+                mode="outlined"
+                icon="backup-restore"
+                loading={isPickingBackup}
+                disabled={isExportingBackup || isPickingBackup}
+                onPress={pickBackup}>
+                Restaurer une sauvegarde
               </Button>
               {backupMessage ? (
                 <Text style={backupMessageKind === 'error'
@@ -178,6 +235,38 @@ export default function FinanceSettingsScreen({navigation}: Props) {
         ) : null}
         <Button onPress={() => navigation.goBack()}>Retour</Button>
       </ScrollView>
+      <FinanceFormModal
+        visible={pendingBackup !== null}
+        title="Restaurer cette sauvegarde ?"
+        onDismiss={() => setPendingBackup(null)}
+        dismissable={!isRestoring}
+        error={restoreError}
+        footer={(
+          <>
+            <Button disabled={isRestoring} onPress={() => setPendingBackup(null)}>Annuler</Button>
+            <Button mode="contained" buttonColor="#B3261E" textColor="#FFFFFF" loading={isRestoring} disabled={isRestoring} onPress={restoreBackup}>
+              Tout remplacer
+            </Button>
+          </>
+        )}>
+        {pendingBackup ? (
+          <>
+            <Text>Sauvegarde du {formatFinanceDate(pendingBackup.exportedAt)}</Text>
+            <Text>
+              Comptes : {pendingBackup.tables.financial_accounts.length}{'\n'}
+              Opérations : {pendingBackup.tables.financial_transactions.length}{'\n'}
+              Enveloppes : {pendingBackup.tables.finance_cycle_budgets.length}{'\n'}
+              Objectifs d’épargne : {pendingBackup.tables.finance_savings_goals.length}
+            </Text>
+            <Text style={styles.error}>
+              Toutes tes données Finance actuelles seront effacées et remplacées par ce fichier. Pour les garder, annule et exporte-les d’abord.
+            </Text>
+            <Text style={styles.muted}>
+              Tes notes et tes roadmaps ne changent pas.
+            </Text>
+          </>
+        ) : null}
+      </FinanceFormModal>
     </SafeAreaView>
   );
 }

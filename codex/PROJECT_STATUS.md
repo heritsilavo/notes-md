@@ -16,6 +16,10 @@ La navigation Finance comprend une barre inférieure avec Accueil, Opérations, 
 
 Les cinq destinations de Plus et leurs retours ont été vérifiés sur un paquet Android devDebug isolé. Un compte de 12 000 Ar et une dépense de 3 000 Ar sont restés présents après redémarrage, avec un solde de 9 000 Ar. Le paquet de test a été désinstallé sans remplacer l’application standard. Les 46 tests Jest et ESLint ciblé passent, ainsi que le build devDebug standard. TypeScript conserve six erreurs préexistantes dans `remote-notes-services.ts`. Voir la [session 062](sessions/062-finance-p5-bottom-navigation.md).
 
+## Mise à jour — restauration d’une sauvegarde Finance
+
+Les paramètres Finance permettent de restaurer un export JSON (schémas v9 à v11) sur Android. Le fichier est validé en entier, puis remplace toutes les données Finance en une transaction ; Notes et Roadmaps ne changent pas. Voir la [décision 022](decisions/022-finance-backup-restore.md) et la [session 072](sessions/072-finance-backup-restore.md).
+
 ## Mise à jour — export de sauvegarde Finance P4
 
 P4 ajoute dans les paramètres Finance un export JSON lisible, versionné, des 19 tables Finance v9. Les identifiants et relations sont conservés ; les tables Notes sont exclues. Android affiche son sélecteur système de destination, sans permission générale de stockage ni dépendance ajoutée. L’interface avertit que le fichier n’est pas chiffré. Le parcours a été vérifié sur `com.notemd.dev.p4verify` avec un compte synthétique de 12 000 Ar : le JSON se parse, indique le format v1 et le schéma v9, contient les 19 tables sans `notes`, et garde le compte. Les deux fichiers de test ont été supprimés, le paquet isolé désinstallé et `com.notemd.dev` conservé. Les builds devDebug standard et isolé réussissent ; ESLint sur les fichiers TS modifiés passe. `tsc --noEmit` conserve six erreurs existantes dans `remote-notes-services.ts`. Voir la [session 061](sessions/061-finance-p4-backup-export.md) et la [décision 014](decisions/014-finance-backup-export.md).

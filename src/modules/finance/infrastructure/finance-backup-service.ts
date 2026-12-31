@@ -2,36 +2,19 @@ import {NativeModules} from 'react-native';
 import type Model from '@nozbe/watermelondb/Model';
 import {database} from '../../../database';
 import {schema} from '../../../database/schema';
+import {
+  FINANCE_BACKUP_FORMAT,
+  FINANCE_BACKUP_FORMAT_VERSION,
+  FINANCE_TABLES,
+  parseFinanceBackup,
+} from './finance-backup-format';
+import type {BackupRecord, FinanceBackup, FinanceTableName} from './finance-backup-format';
 
-const FINANCE_TABLES = [
-  'financial_accounts',
-  'financial_transactions',
-  'financial_planned_transactions',
-  'finance_weekly_budgets',
-  'finance_cycle_budgets',
-  'finance_settings',
-  'financial_audit_events',
-  'finance_savings_goals',
-  'finance_savings_allocation_events',
-  'finance_planned_savings_allocations',
-  'finance_recurring_rules',
-  'finance_categories',
-  'finance_activities',
-  'finance_activity_cycles',
-  'finance_cycle_headcount_events',
-  'finance_cycle_sales',
-  'finance_sale_receipts',
-  'finance_cycle_costs',
-  'finance_stock_items',
-  'finance_stock_movements',
-  'finance_equipment',
-] as const;
-
-type FinanceTableName = typeof FINANCE_TABLES[number];
-type BackupRecord = Record<string, unknown> & {id: string};
+export type {FinanceBackup} from './finance-backup-format';
 
 type FinanceBackupExportNativeModule = {
   exportJson(fileName: string, json: string): Promise<boolean>;
+  openJson?(): Promise<string | null>;
 };
 
 function makeBackupFileName(date: Date): string {
@@ -74,8 +57,8 @@ export const FinanceBackupService = {
     const exportedAt = new Date();
     const tables = await readFinanceTables();
     const backup = {
-      format: 'notemd-finance-backup',
-      formatVersion: 1,
+      format: FINANCE_BACKUP_FORMAT,
+      formatVersion: FINANCE_BACKUP_FORMAT_VERSION,
       databaseSchemaVersion: schema.version,
       exportedAt: exportedAt.toISOString(),
       tables,
@@ -85,5 +68,38 @@ export const FinanceBackupService = {
       JSON.stringify(backup, null, 2),
     );
     return saved ? 'saved' : 'cancelled';
+  },
+
+  /** Fait choisir un fichier et le valide, sans rien modifier. Rend null si l’utilisateur annule. */
+  async pickBackup(): Promise<FinanceBackup | null> {
+    const nativeModule = NativeModules.FinanceBackupExport as
+      | FinanceBackupExportNativeModule
+      | undefined;
+    if (!nativeModule?.openJson) {
+      throw new Error('La restauration Finance n’est pas disponible dans cette version de l’application.');
+    }
+    const text = await nativeModule.openJson();
+    return text === null ? null : parseFinanceBackup(text);
+  },
+
+  /** Remplace toutes les données Finance par celles de la sauvegarde. Notes et Roadmaps ne sont pas touchées. */
+  async restoreBackup(backup: FinanceBackup): Promise<void> {
+    await database.write(async () => {
+      const removed: Model[] = [];
+      const created: Model[] = [];
+      for (const tableName of FINANCE_TABLES) {
+        const collection = database.get<Model>(tableName);
+        const current = await collection.query().fetch();
+        removed.push(...current.map(model => model.prepareDestroyPermanently()));
+        created.push(...backup.tables[tableName].map(row => collection.prepareCreateFromDirtyRaw(row)));
+      }
+      // Un seul batch, donc une seule transaction SQLite : tout est remplacé, ou rien ne l’est.
+      // Les suppressions passent d’abord, car la sauvegarde peut reprendre les mêmes identifiants.
+      try {
+        await database.batch([...removed, ...created]);
+      } catch {
+        throw new Error('La restauration a échoué et tes données n’ont pas été modifiées. Redémarre l’application avant de réessayer.');
+      }
+    });
   },
 };

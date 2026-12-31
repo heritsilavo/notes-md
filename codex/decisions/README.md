@@ -27,3 +27,5 @@ Décision Finance (019) — formulaires d’action dans une fenêtre modale comm
 Décision Finance (020) — guidage des écrans, libellés plus clairs et analyses avec graphiques et bilan mensuel. Voir [020 — Guidage, analyses et bilan mensuel Finance](020-finance-guidance-and-reports.md).
 
 Décision Finance (021) — enveloppes, accueil et analyses par cycle de paie, schéma local v11. Voir [021 — Enveloppes par cycle de paie](021-finance-pay-cycle-envelopes.md).
+
+Décision Finance (022) — restauration d’une sauvegarde JSON, par remplacement complet et validé. Voir [022 — Restauration d’une sauvegarde Finance](022-finance-backup-restore.md).
