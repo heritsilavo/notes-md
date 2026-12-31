@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
-import {useIsFocused} from '@react-navigation/native';
+import {NavigationProp, ParamListBase, useIsFocused} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button, Card, RadioButton, SegmentedButtons, Text, TextInput} from 'react-native-paper';
 import {asPositiveAmountMGA} from '../../domain/money';
@@ -9,8 +9,12 @@ import {asLocalDate} from '../../domain/types';
 import type {FinancialAccount, SavingsGoal, SavingsGoalKind} from '../../domain/types';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import {formatMoneyMGA} from '../../format-finance';
+import FinanceFormModal from '../../components/FinanceFormModal/FinanceFormModal';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
+import {EnumRouteNames} from '../../../../types/enum-route-names';
 
 type AllocationMode = 'contribution' | 'opening' | 'release' | 'planned';
+type OpenedForm = 'goal' | 'allocation' | 'reallocation';
 
 function defaultDueDate(): string {
   const date = new Date();
@@ -18,7 +22,9 @@ function defaultDueDate(): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export default function FinanceSavingsScreen() {
+type Props = {navigation: NavigationProp<ParamListBase>};
+
+export default function FinanceSavingsScreen({navigation}: Props) {
   const focused = useIsFocused();
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
@@ -41,6 +47,7 @@ export default function FinanceSavingsScreen() {
   const [reallocationReason, setReallocationReason] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [openedForm, setOpenedForm] = useState<OpenedForm | null>(null);
 
   const load = useCallback(async () => {
     const [nextAccounts, nextGoals, nextEvents, nextOverview, nextPlannedAllocations] = await Promise.all([
@@ -105,6 +112,7 @@ export default function FinanceSavingsScreen() {
       setTarget('');
       setTargetDate('');
       setGoalId(goal.id);
+      setOpenedForm(null);
       setMessage('Objectif créé. Aucun fonds n’a été affecté automatiquement.');
       await load();
     } catch (error) {
@@ -147,6 +155,7 @@ export default function FinanceSavingsScreen() {
       }
       setAmount('');
       setReason('');
+      setOpenedForm(null);
       setMessage(mode === 'release'
         ? 'Fonds libérés. Le solde réel du compte n’a pas changé.'
         : mode === 'planned'
@@ -208,6 +217,7 @@ export default function FinanceSavingsScreen() {
       });
       setReallocationAmount('');
       setReallocationReason('');
+      setOpenedForm(null);
       setMessage('Réaffectation enregistrée sans mouvement de trésorerie.');
       await load();
     } catch (error) {
@@ -220,72 +230,110 @@ export default function FinanceSavingsScreen() {
   const allocationBalances = calculateSavingsBalances(events);
   const activeGoals = goals.filter(goal => goal.active);
   const activeAccounts = accounts.filter(account => account.active);
+  const canReallocate = activeGoals.length > 0 && activeAccounts.length > 0;
+  const openForm = (form: OpenedForm) => {
+    setMessage('');
+    setName('');
+    setTarget('');
+    setTargetDate('');
+    setAmount('');
+    setReason('');
+    setReallocationAmount('');
+    setReallocationReason('');
+    setOpenedForm(form);
+  };
+  const closeForm = () => setOpenedForm(null);
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineSmall" style={styles.title}>Épargne et objectifs</Text>
-        <Text style={styles.muted}>
-          Une réserve est une partie de l’argent déjà présent dans un compte. Elle ne s’ajoute pas à la trésorerie.
-        </Text>
+        <FinanceScreenIntro text="Une réserve est une partie de l’argent déjà présent dans un compte : elle ne s’ajoute pas à la trésorerie. Crée un objectif, puis mets de côté une partie d’un compte." />
+        {activeAccounts.length === 0 ? (
+          <Card style={styles.card}>
+            <Card.Content style={styles.form}>
+              <Text variant="titleMedium">Aucun compte pour l’instant</Text>
+              <Text style={styles.muted}>Une réserve se prend sur un compte. Ajoute d’abord un compte pour pouvoir mettre de l’argent de côté.</Text>
+              <Button mode="contained" icon="bank-plus" onPress={() => navigation.navigate(EnumRouteNames.FINANCE_ACCOUNTS)}>Ajouter un compte</Button>
+            </Card.Content>
+          </Card>
+        ) : null}
         <Card style={styles.card}>
           <Card.Content style={styles.form}>
-            <Text variant="titleMedium">Trésorerie et fonds affectés</Text>
+            <Text variant="titleMedium">Trésorerie et fonds mis de côté</Text>
             <View style={styles.row}><Text>Trésorerie réelle</Text><Text>{formatMoneyMGA(overview?.totalBalance.status === 'known' ? overview.totalBalance.amountMGA : null)}</Text></View>
-            <View style={styles.row}><Text>Montant affecté</Text><Text>{formatMoneyMGA(overview?.totalAllocatedMGA ?? null)}</Text></View>
-            <View style={styles.row}><Text>Montant libre</Text><Text>{formatMoneyMGA(overview?.totalFreeMGA ?? null)}</Text></View>
+            <View style={styles.row}><Text>Mis de côté</Text><Text>{formatMoneyMGA(overview?.totalAllocatedMGA ?? null)}</Text></View>
+            <View style={styles.row}><Text>Disponible hors objectifs</Text><Text>{formatMoneyMGA(overview?.totalFreeMGA ?? null)}</Text></View>
             {overview?.totalFreeMGA === null ? <Text style={styles.warning}>Une donnée de solde manque ou une réserve dépasse les fonds connus.</Text> : null}
           </Card.Content>
         </Card>
 
-        <Card style={styles.card}>
-          <Card.Content style={styles.form}>
-            <Text variant="titleMedium">Créer un objectif</Text>
-            <TextInput label="Nom" value={name} onChangeText={setName} mode="outlined" />
-            <SegmentedButtons
-              value={kind}
-              onValueChange={value => setKind(value as SavingsGoalKind)}
-              buttons={[
-                {value: 'emergency', label: 'Urgence'},
-                {value: 'project', label: 'Projet'},
-                {value: 'custom', label: 'Autre'},
-              ]}
-            />
-            <TextInput label="Cible en ariary (facultatif)" value={target} onChangeText={setTarget} keyboardType="number-pad" mode="outlined" />
-            <TextInput label="Date cible AAAA-MM-JJ (facultative)" value={targetDate} onChangeText={setTargetDate} mode="outlined" />
-            <Button mode="contained" onPress={saveGoal} disabled={busy}>Créer l’objectif</Button>
-          </Card.Content>
-        </Card>
+        <View style={styles.actions}>
+          <Button mode="contained" onPress={() => openForm('goal')}>Nouvel objectif</Button>
+          <Button mode="outlined" onPress={() => openForm('allocation')}>Mettre de côté</Button>
+          {canReallocate ? <Button mode="outlined" onPress={() => openForm('reallocation')}>Déplacer entre objectifs</Button> : null}
+        </View>
 
-        <Card style={styles.card}>
-          <Card.Content style={styles.form}>
-            <Text variant="titleMedium">Affecter ou libérer des fonds</Text>
-            <Text variant="bodySmall" style={styles.muted}>Une affectation d’ouverture décrit une réserve déjà présente ; une nouvelle affectation est datée d’aujourd’hui.</Text>
-            <RadioButton.Group value={goalId} onValueChange={setGoalId}>
-              {activeGoals.map(goal => <RadioButton.Item key={goal.id} label={goal.name} value={goal.id} />)}
-            </RadioButton.Group>
-            <RadioButton.Group value={accountId} onValueChange={setAccountId}>
-              {activeAccounts.map(account => <RadioButton.Item key={account.id} label={account.name} value={account.id} />)}
-            </RadioButton.Group>
-            <SegmentedButtons
-              value={mode}
-              onValueChange={value => setMode(value as AllocationMode)}
-              buttons={[
-                {value: 'contribution', label: 'Affecter'},
-                {value: 'opening', label: 'Initiale'},
-                {value: 'planned', label: 'Prévoir'},
-                {value: 'release', label: 'Libérer'},
-              ]}
-            />
-            {mode === 'planned' ? (
-              <TextInput label="Date prévue (AAAA-MM-JJ)" value={plannedDueOn} onChangeText={setPlannedDueOn} mode="outlined" />
-            ) : null}
-            <TextInput label="Montant en ariary" value={amount} onChangeText={setAmount} keyboardType="number-pad" mode="outlined" />
-            <TextInput label="Motif" value={reason} onChangeText={setReason} mode="outlined" />
-            <Button mode="contained" onPress={saveAllocation} disabled={busy || !activeGoals.length || !activeAccounts.length}>
-              {mode === 'release' ? 'Libérer les fonds' : mode === 'planned' ? 'Prévoir l’affectation' : 'Affecter les fonds'}
-            </Button>
-          </Card.Content>
-        </Card>
+        <FinanceFormModal
+          error={message}
+          visible={openedForm === 'goal'}
+          title="Créer un objectif"
+          onDismiss={closeForm}
+          footer={(
+            <>
+              <Button onPress={closeForm} disabled={busy}>Annuler</Button>
+              <Button mode="contained" onPress={saveGoal} disabled={busy}>Créer l’objectif</Button>
+            </>
+          )}>
+          <TextInput label="Nom" value={name} onChangeText={setName} mode="outlined" />
+          <SegmentedButtons
+            value={kind}
+            onValueChange={value => setKind(value as SavingsGoalKind)}
+            buttons={[
+              {value: 'emergency', label: 'Urgence'},
+              {value: 'project', label: 'Projet'},
+              {value: 'custom', label: 'Autre'},
+            ]}
+          />
+          <TextInput label="Cible en ariary (facultatif)" value={target} onChangeText={setTarget} keyboardType="number-pad" mode="outlined" />
+          <TextInput label="Date cible AAAA-MM-JJ (facultative)" value={targetDate} onChangeText={setTargetDate} mode="outlined" />
+        </FinanceFormModal>
+
+        <FinanceFormModal
+          error={message}
+          visible={openedForm === 'allocation'}
+          title="Mettre de côté ou libérer des fonds"
+          onDismiss={closeForm}
+          footer={(
+            <>
+              <Button onPress={closeForm} disabled={busy}>Annuler</Button>
+              <Button mode="contained" onPress={saveAllocation} disabled={busy || !activeGoals.length || !activeAccounts.length}>
+                {mode === 'release' ? 'Libérer les fonds' : mode === 'planned' ? 'Prévoir l’affectation' : 'Mettre de côté'}
+              </Button>
+            </>
+          )}>
+          <Text variant="bodySmall" style={styles.muted}>Une affectation d’ouverture décrit une réserve déjà présente ; une nouvelle affectation est datée d’aujourd’hui.</Text>
+          <RadioButton.Group value={goalId} onValueChange={setGoalId}>
+            {activeGoals.map(goal => <RadioButton.Item key={goal.id} label={goal.name} value={goal.id} />)}
+          </RadioButton.Group>
+          <RadioButton.Group value={accountId} onValueChange={setAccountId}>
+            {activeAccounts.map(account => <RadioButton.Item key={account.id} label={account.name} value={account.id} />)}
+          </RadioButton.Group>
+          <SegmentedButtons
+            value={mode}
+            onValueChange={value => setMode(value as AllocationMode)}
+            buttons={[
+              {value: 'contribution', label: 'Ajouter'},
+              {value: 'opening', label: 'Initiale'},
+              {value: 'planned', label: 'Prévoir'},
+              {value: 'release', label: 'Libérer'},
+            ]}
+          />
+          {mode === 'planned' ? (
+            <TextInput label="Date prévue (AAAA-MM-JJ)" value={plannedDueOn} onChangeText={setPlannedDueOn} mode="outlined" />
+          ) : null}
+          <TextInput label="Montant en ariary" value={amount} onChangeText={setAmount} keyboardType="number-pad" mode="outlined" />
+          <TextInput label="Motif" value={reason} onChangeText={setReason} mode="outlined" />
+        </FinanceFormModal>
 
         {plannedAllocations.some(item => item.status === 'planned') ? (
           <Card style={styles.card}>
@@ -306,27 +354,31 @@ export default function FinanceSavingsScreen() {
           </Card>
         ) : null}
 
-        {activeGoals.length > 0 && activeAccounts.length > 0 ? (
-          <Card style={styles.card}>
-            <Card.Content style={styles.form}>
-              <Text variant="titleMedium">Réaffecter entre objectifs/comptes</Text>
-              <Text variant="bodySmall" style={styles.muted}>La réaffectation déplace une réserve sans créer de contribution supplémentaire.</Text>
-              <Text variant="labelLarge">Depuis : {activeGoals.find(goal => goal.id === goalId)?.name ?? 'objectif'}</Text>
-              <Text variant="labelLarge">Compte source : {activeAccounts.find(account => account.id === accountId)?.name ?? 'compte'}</Text>
-              <Text variant="titleSmall">Vers un objectif</Text>
-              <RadioButton.Group value={toGoalId} onValueChange={setToGoalId}>
-                {activeGoals.map(goal => <RadioButton.Item key={goal.id} label={goal.name} value={goal.id} />)}
-              </RadioButton.Group>
-              <Text variant="titleSmall">Vers un compte</Text>
-              <RadioButton.Group value={toAccountId} onValueChange={setToAccountId}>
-                {activeAccounts.map(account => <RadioButton.Item key={account.id} label={account.name} value={account.id} />)}
-              </RadioButton.Group>
-              <TextInput label="Montant en ariary" value={reallocationAmount} onChangeText={setReallocationAmount} keyboardType="number-pad" mode="outlined" />
-              <TextInput label="Motif" value={reallocationReason} onChangeText={setReallocationReason} mode="outlined" />
+        <FinanceFormModal
+          error={message}
+          visible={openedForm === 'reallocation'}
+          title="Déplacer entre objectifs ou comptes"
+          onDismiss={closeForm}
+          footer={(
+            <>
+              <Button onPress={closeForm} disabled={busy}>Annuler</Button>
               <Button mode="outlined" onPress={reallocate} disabled={busy || !toGoalId || !toAccountId || (toGoalId === goalId && toAccountId === accountId)}>Réaffecter</Button>
-            </Card.Content>
-          </Card>
-        ) : null}
+            </>
+          )}>
+          <Text variant="bodySmall" style={styles.muted}>La réaffectation déplace une réserve sans créer de contribution supplémentaire.</Text>
+          <Text variant="labelLarge">Depuis : {activeGoals.find(goal => goal.id === goalId)?.name ?? 'objectif'}</Text>
+          <Text variant="labelLarge">Compte source : {activeAccounts.find(account => account.id === accountId)?.name ?? 'compte'}</Text>
+          <Text variant="titleSmall">Vers un objectif</Text>
+          <RadioButton.Group value={toGoalId} onValueChange={setToGoalId}>
+            {activeGoals.map(goal => <RadioButton.Item key={goal.id} label={goal.name} value={goal.id} />)}
+          </RadioButton.Group>
+          <Text variant="titleSmall">Vers un compte</Text>
+          <RadioButton.Group value={toAccountId} onValueChange={setToAccountId}>
+            {activeAccounts.map(account => <RadioButton.Item key={account.id} label={account.name} value={account.id} />)}
+          </RadioButton.Group>
+          <TextInput label="Montant en ariary" value={reallocationAmount} onChangeText={setReallocationAmount} keyboardType="number-pad" mode="outlined" />
+          <TextInput label="Motif" value={reallocationReason} onChangeText={setReallocationReason} mode="outlined" />
+        </FinanceFormModal>
 
         <Text variant="titleLarge">Objectifs</Text>
         {goals.length ? goals.map(goal => {
@@ -351,8 +403,8 @@ export default function FinanceSavingsScreen() {
                 </View>
                 <Text style={styles.muted}>
                   {summary?.fundedMGA === null || !summary
-                    ? 'Fonds affectés : à vérifier'
-                    : `${formatMoneyMGA(summary.fundedMGA)} affectés`}
+                    ? 'Montant mis de côté : à vérifier'
+                    : `${formatMoneyMGA(summary.fundedMGA)} mis de côté`}
                   {goal.targetMGA === null ? ' · cible non renseignée' : ` sur ${formatMoneyMGA(goal.targetMGA)}`}
                   {summary?.progressPercent === null || summary?.progressPercent === undefined ? '' : ` · ${summary.progressPercent.toFixed(1)} %`}
                 </Text>
@@ -380,6 +432,7 @@ const styles = StyleSheet.create({
   muted: {color: '#687887'},
   card: {backgroundColor: '#FFFFFF', borderRadius: 14},
   form: {gap: 10},
+  actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   row: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4},
   plannedItem: {gap: 4, paddingVertical: 6},
   actionRow: {flexDirection: 'row', justifyContent: 'flex-end'},

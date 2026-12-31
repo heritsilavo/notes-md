@@ -3,7 +3,9 @@ import {ScrollView, StyleSheet, View} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {useIsFocused} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Button, Card, Dialog, Portal, SegmentedButtons, Text, TextInput} from 'react-native-paper';
+import {Button, Card, Chip, Text, TextInput} from 'react-native-paper';
+import FinanceFormModal from '../../components/FinanceFormModal/FinanceFormModal';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import {calculateAccountBalance} from '../../domain/calculations';
 import {asISODateTime, FinancialAccountKind} from '../../domain/types';
@@ -99,9 +101,13 @@ export default function FinanceAccountsScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineSmall" style={styles.title}>Comptes</Text>
+        <FinanceScreenIntro text="Un compte est un endroit où tu gardes ton argent (espèces, banque, mobile money). Ajoute-le puis renseigne son solde d’ouverture pour voir la trésorerie." />
         <Text style={styles.subtitle}>Un solde s’affiche uniquement après confirmation d’un solde d’ouverture daté.</Text>
         <Button mode="contained" icon="plus" onPress={() => {
           setConfirmingAccount(null);
+          setName('');
+          setOpeningBalance('');
+          setOpeningDate(new Date());
           setError('');
           setVisible(true);
         }}>Ajouter un compte</Button>
@@ -132,44 +138,50 @@ export default function FinanceAccountsScreen() {
           );
         }) : <Card style={styles.card}><Card.Content><Text>Aucun compte. Les soldes historiques ne sont pas ajoutés automatiquement.</Text></Card.Content></Card>}
       </ScrollView>
-      <Portal>
-        <Dialog visible={visible} onDismiss={() => setVisible(false)}>
-          <Dialog.Title>{confirmingAccount ? `Solde d’ouverture · ${confirmingAccount.name}` : 'Nouveau compte'}</Dialog.Title>
-          <Dialog.Content>
-            {!confirmingAccount ? <>
-              <TextInput label="Nom" value={name} onChangeText={setName} mode="outlined" />
-              <Text style={styles.fieldLabel}>Type</Text>
-              <SegmentedButtons value={kind} onValueChange={value => setKind(value as FinancialAccountKind)} buttons={accountKinds} />
-            </> : null}
-            <TextInput
-              label={confirmingAccount ? 'Solde d’ouverture confirmé (Ar)' : 'Solde d’ouverture confirmé (Ar, facultatif)'}
-              value={openingBalance}
-              onChangeText={setOpeningBalance}
-              keyboardType="number-pad"
-              mode="outlined"
-              style={styles.input}
-            />
-            {openingBalance.trim() ? (
-              <>
-                <Text variant="bodySmall" style={styles.subtitle}>Date du solde d’ouverture</Text>
-                <Button mode="outlined" onPress={() => setDatePickerVisible(true)}>
-                  {formatLocalDate(openingDate.toISOString())}
-                </Button>
-              </>
-            ) : null}
-            <Text variant="bodySmall" style={styles.subtitle}>
-              {confirmingAccount
-                ? 'Indique le solde à la date choisie. Les opérations antérieures à cette date sont déjà comprises dans ce solde.'
-                : 'Si tu saisis un solde, il sera daté d’aujourd’hui. Sinon, le solde restera « À renseigner ».'}
-            </Text>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-          </Dialog.Content>
-          <Dialog.Actions>
+      <FinanceFormModal
+        error={error}
+        visible={visible}
+        onDismiss={() => setVisible(false)}
+        title={confirmingAccount ? `Solde d’ouverture · ${confirmingAccount.name}` : 'Nouveau compte'}
+        footer={
+          <>
             <Button onPress={() => setVisible(false)}>Annuler</Button>
-            <Button loading={busy} disabled={busy} onPress={save}>Enregistrer</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+            <Button mode="contained" loading={busy} disabled={busy} onPress={save}>Enregistrer</Button>
+          </>
+        }>
+        {!confirmingAccount ? <>
+          <TextInput label="Nom" value={name} onChangeText={setName} mode="outlined" />
+          <Text style={styles.fieldLabel}>Type</Text>
+          <View style={styles.kinds}>
+            {accountKinds.map(item => (
+              <Chip key={item.value} selected={kind === item.value} showSelectedCheck mode="outlined" onPress={() => setKind(item.value as FinancialAccountKind)}>
+                {item.label}
+              </Chip>
+            ))}
+          </View>
+        </> : null}
+        <TextInput
+          label={confirmingAccount ? 'Solde d’ouverture confirmé (Ar)' : 'Solde d’ouverture confirmé (Ar, facultatif)'}
+          value={openingBalance}
+          onChangeText={setOpeningBalance}
+          keyboardType="number-pad"
+          mode="outlined"
+          style={styles.input}
+        />
+        {openingBalance.trim() ? (
+          <>
+            <Text variant="bodySmall" style={styles.subtitle}>Date du solde d’ouverture</Text>
+            <Button mode="outlined" onPress={() => setDatePickerVisible(true)}>
+              {formatLocalDate(openingDate.toISOString())}
+            </Button>
+          </>
+        ) : null}
+        <Text variant="bodySmall" style={styles.subtitle}>
+          {confirmingAccount
+            ? 'Indique le solde à la date choisie. Les opérations antérieures à cette date sont déjà comprises dans ce solde.'
+            : 'Si tu saisis un solde, il sera daté d’aujourd’hui. Sinon, le solde restera « À renseigner ».'}
+        </Text>
+      </FinanceFormModal>
       {datePickerVisible ? (
         <DateTimePicker
           value={openingDate}
@@ -193,6 +205,7 @@ const styles = StyleSheet.create({
   subtitle: {color: '#687887'},
   card: {backgroundColor: '#FFFFFF', borderRadius: 14},
   row: {flexDirection: 'row', justifyContent: 'space-between', gap: 12},
+  kinds: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   fieldLabel: {marginTop: 14, marginBottom: 8},
   input: {marginTop: 12},
   error: {color: '#B3261E', marginTop: 8},

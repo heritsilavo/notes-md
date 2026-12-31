@@ -1,5 +1,6 @@
 import {database} from '../../../database';
 import FinanceCategoryModel from '../../../models/FinanceCategoryModel';
+import FinanceCycleBudgetModel from '../../../models/FinanceCycleBudgetModel';
 import FinanceRecurringRuleModel from '../../../models/FinanceRecurringRuleModel';
 import FinanceWeeklyBudgetModel from '../../../models/FinanceWeeklyBudgetModel';
 import FinancialPlannedTransactionModel from '../../../models/FinancialPlannedTransactionModel';
@@ -15,16 +16,17 @@ import {
 import type {FinanceCategory, FinanceCategoryCatalog} from '../domain/categories';
 
 async function readCategoryCatalog(): Promise<FinanceCategoryCatalog> {
-  const [custom, transactions, planned, budgets, recurring] = await Promise.all([
+  const [custom, transactions, planned, weeklyBudgets, cycleBudgets, recurring] = await Promise.all([
     database.get<FinanceCategoryModel>('finance_categories').query().fetch(),
     database.get<FinancialTransactionModel>('financial_transactions').query().fetch(),
     database.get<FinancialPlannedTransactionModel>('financial_planned_transactions').query().fetch(),
     database.get<FinanceWeeklyBudgetModel>('finance_weekly_budgets').query().fetch(),
+    database.get<FinanceCycleBudgetModel>('finance_cycle_budgets').query().fetch(),
     database.get<FinanceRecurringRuleModel>('finance_recurring_rules').query().fetch(),
   ]);
   const categories = buildCategoryCatalog(
     custom.map(model => ({id: model.category_key, label: model.name, icon: model.icon, color: model.color})),
-    [...transactions, ...planned, ...budgets, ...recurring].map(model => model.category_id),
+    [...transactions, ...planned, ...weeklyBudgets, ...cycleBudgets, ...recurring].map(model => model.category_id),
   );
   const usage = [
     ...transactions.filter(model => model.type === 'expense' && model.status === 'effective' && model.category_id)

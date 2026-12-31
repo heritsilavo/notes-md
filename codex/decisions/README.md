@@ -19,3 +19,11 @@ Décision Finance P5 (015) : barre inférieure Accueil, Opérations, Comptes, É
 Décision Finance (016) — les achats liés au stock et la clôture respectent la précision journalière des saisies d’activité. Voir [016 — Dates journalières des activités Finance](016-finance-day-based-events.md).
 
 Décision Finance (017) — catalogue local, catégories personnalisées et comparaison compatible avec les valeurs historiques. Voir [017 — Catalogue local des catégories Finance](017-finance-categories.md).
+
+Décision de lancement (018) — l’application ouvre la dernière application choisie dans le sélecteur, stockée localement sous forme d’identifiant de module. Voir [018 — Ouverture de la dernière application](018-last-app-startup.md).
+
+Décision Finance (019) — formulaires d’action dans une fenêtre modale commune (FinanceFormModal). Voir [019 — Formulaires Finance dans une fenêtre modale](019-finance-form-modals.md).
+
+Décision Finance (020) — guidage des écrans, libellés plus clairs et analyses avec graphiques et bilan mensuel. Voir [020 — Guidage, analyses et bilan mensuel Finance](020-finance-guidance-and-reports.md).
+
+Décision Finance (021) — enveloppes, accueil et analyses par cycle de paie, schéma local v11. Voir [021 — Enveloppes par cycle de paie](021-finance-pay-cycle-envelopes.md).

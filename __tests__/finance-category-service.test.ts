@@ -10,7 +10,6 @@ import {FinanceCategoryService} from '../src/modules/finance/infrastructure/fina
 import {FinanceLocalService} from '../src/modules/finance/infrastructure/finance-local-service';
 import {categoryIdForName} from '../src/modules/finance/domain/categories';
 import {asNonNegativeAmountMGA} from '../src/modules/finance/domain/money';
-import {asWeekStartLocalDate} from '../src/modules/finance/domain/types';
 
 type Row = Record<string, any>;
 
@@ -41,6 +40,7 @@ describe('Finance category storage', () => {
         {type: 'expense', status: 'paid', category_id: 'Transport', due_at: new Date('2026-12-25T12:00:00Z')},
       ]),
       finance_weekly_budgets: collection([{category_id: 'Budget ancien'}]),
+      finance_cycle_budgets: collection([{category_id: 'Budget du cycle'}]),
       finance_recurring_rules: collection([{category_id: 'Charge ancienne'}]),
     };
     (database.get as jest.Mock).mockImplementation((table: string) => collections[table]);
@@ -58,6 +58,7 @@ describe('Finance category storage', () => {
       first,
       expect.objectContaining({label: 'Ancien poste', source: 'legacy'}),
       expect.objectContaining({label: 'Budget ancien', source: 'legacy'}),
+      expect.objectContaining({label: 'Budget du cycle', source: 'legacy'}),
       expect.objectContaining({label: 'Charge ancienne', source: 'legacy'}),
     ]));
     expect(reloaded.usage).toHaveLength(2);
@@ -66,33 +67,62 @@ describe('Finance category storage', () => {
   });
 });
 
-describe('Finance legacy budgets', () => {
-  it('updates matching historical rows without rewriting their category or creating duplicates', async () => {
-    const weekStart = asWeekStartLocalDate('2026-12-21');
-    const budget: Row = {id: 'budget-old', week_start: weekStart, category_id: ' transport ', allocated_mga: 20_000};
-    budget.update = async (change: (row: Row) => void) => {change(budget); return budget;};
-    const budgets = collection([budget]);
-    (database.get as jest.Mock).mockReturnValue(budgets);
+describe('Finance pay cycle budgets', () => {
+  const row = (values: Row): Row => {
+    const target: Row = {...values};
+    target.update = async (change: (item: Row) => void) => {change(target); return target;};
+    return target;
+  };
 
-    const saved = await FinanceLocalService.saveWeeklyBudget({
-      weekStart, categoryId: categoryIdForName('Transport'), allocatedMGA: asNonNegativeAmountMGA(30_000),
-    });
-    expect(saved).toMatchObject({id: 'budget-old', categoryId: ' transport ', allocatedMGA: 30_000});
-    expect(budgets.create).not.toHaveBeenCalled();
-    await FinanceLocalService.saveWeeklyBudget({
-      weekStart, categoryId: categoryIdForName('Santé'), allocatedMGA: asNonNegativeAmountMGA(15_000),
-    }, 'budget-old');
-    expect(budget.category_id).toBe(categoryIdForName('Santé'));
-    expect(budget.allocated_mga).toBe(15_000);
-    const other: Row = {id: 'budget-other', week_start: weekStart, category_id: 'Transport', allocated_mga: 5_000};
-    (budgets.query as jest.Mock).mockReturnValue({fetch: async () => [budget, other]});
-    await expect(FinanceLocalService.saveWeeklyBudget({
-      weekStart, categoryId: categoryIdForName('Transport'), allocatedMGA: asNonNegativeAmountMGA(1),
-    }, 'budget-old')).rejects.toThrow('existe déjà');
-    expect(budget.category_id).toBe(categoryIdForName('Santé'));
-    expect(other.allocated_mga).toBe(5_000);
-    await expect(FinanceLocalService.saveWeeklyBudget({
-      weekStart, categoryId: categoryIdForName('Transport'), allocatedMGA: asNonNegativeAmountMGA(1),
-    }, 'unknown')).rejects.toThrow();
+  function mockBudgets(rows: Row[]) {
+    const budgets = {
+      ...collection(rows),
+      // Les requêtes du service filtrent toujours sur une seule colonne.
+      query: jest.fn((clause: any) => ({
+        fetch: async () => rows.filter(item => item[clause.left] === clause.comparison.right.value),
+      })),
+      prepareCreate: jest.fn((mutate: (item: Row) => void) => {
+        const created: Row = {id: `copy-${rows.length + 1}`};
+        mutate(created);
+        rows.push(created);
+        return created;
+      }),
+    };
+    (database.get as jest.Mock).mockReturnValue(budgets);
+    (database as any).batch = jest.fn(async () => undefined);
+    return budgets;
+  }
+
+  const input = (cycleKey: string, name: string, amount: number) => ({
+    cycleKey, categoryId: categoryIdForName(name), allocatedMGA: asNonNegativeAmountMGA(amount),
+  });
+
+  it('creates and edits an envelope, and refuses duplicates in the same cycle only', async () => {
+    const rows = [row({id: 'transport', cycle_key: '2026-12', category_id: ' transport ', allocated_mga: 20_000})];
+    mockBudgets(rows);
+
+    await expect(FinanceLocalService.saveCycleBudget(input('2026-12', 'Transport', 1))).rejects.toThrow('existe déjà');
+    expect(rows[0].allocated_mga).toBe(20_000);
+    await FinanceLocalService.saveCycleBudget(input('2027-01', 'Transport', 5_000));
+    expect(rows).toHaveLength(2);
+
+    const edited = await FinanceLocalService.saveCycleBudget(input('2026-12', 'Santé', 15_000), 'transport');
+    expect(edited).toMatchObject({id: 'transport', cycleKey: '2026-12', allocatedMGA: 15_000});
+    await expect(FinanceLocalService.saveCycleBudget(input('2027-01', 'Santé', 1), 'transport')).rejects.toThrow('cycle sélectionné');
+    await expect(FinanceLocalService.saveCycleBudget(input('2026-13', 'Santé', 1))).rejects.toThrow('AAAA-MM');
+  });
+
+  it('copies missing envelopes without overwriting the target cycle', async () => {
+    const rows = [
+      row({id: 'a', cycle_key: '2026-12', category_id: 'Transport', allocated_mga: 20_000}),
+      row({id: 'b', cycle_key: '2026-12', category_id: 'Santé', allocated_mga: 10_000}),
+      row({id: 'c', cycle_key: '2027-01', category_id: 'transport', allocated_mga: 99_000}),
+    ];
+    mockBudgets(rows);
+
+    await expect(FinanceLocalService.copyCycleBudgets('2026-12', '2027-01')).resolves.toBe(1);
+    expect(rows.filter(item => item.cycle_key === '2027-01').map(item => [item.category_id, item.allocated_mga]))
+      .toEqual([['transport', 99_000], ['Santé', 10_000]]);
+    await expect(FinanceLocalService.copyCycleBudgets('2026-12', '2027-01')).resolves.toBe(0);
   });
 });

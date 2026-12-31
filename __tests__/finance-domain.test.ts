@@ -16,7 +16,6 @@ import {
 import {
   asISODateTime,
   asLocalDate,
-  asWeekStartLocalDate,
   FinancialAccount,
   FinancialTransaction,
 } from '../src/modules/finance/domain/types';
@@ -78,10 +77,6 @@ describe('Finance domain amounts', () => {
   it('validates local calendar dates', () => {
     expect(asLocalDate('2026-12-25')).toBe('2026-12-25');
     expect(() => asLocalDate('2026-02-30')).toThrow('La date locale n’existe pas.');
-    expect(asWeekStartLocalDate('2026-12-21')).toBe('2026-12-21');
-    expect(() => asWeekStartLocalDate('2026-12-22')).toThrow(
-      'Une enveloppe hebdomadaire doit commencer un lundi.',
-    );
   });
 });
 

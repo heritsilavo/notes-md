@@ -11,7 +11,7 @@ L’APK standard peut être remplacé par une installation `adb install -r`. Les
 | Scénario | Critère |
 | --- | --- |
 | A | Les six suggestions apparaissent sans historique et sont sélectionnables directement. |
-| B | Taxi de 10 000 Ar dans Transport et enveloppe de 30 000 Ar de la même semaine donnent 20 000 Ar restants. |
+| B | Taxi de 10 000 Ar dans Transport et enveloppe de 30 000 Ar du même cycle de paie donnent 20 000 Ar restants. |
 | C | Une catégorie personnalisée reste disponible dans les autres formulaires après redémarrage. |
 | D | Transport, transport et TRANSPORT désignent la même catégorie. Une suggestion proche demande un choix explicite. |
 | E | Les catégories textuelles historiques restent lisibles et participent aux calculs des enveloppes. |
@@ -41,7 +41,7 @@ Le compte rendu de la [session 065](../sessions/065-finance-categories.md) déta
 | P103 | Transfert entre deux comptes | Un seul transfert, total de trésorerie inchangé |
 | P104 | Opération prévue puis paiement et annulation | Aucun effet avant paiement, une seule transaction après confirmation |
 | P105 | Correction et annulation justifiées | Historique conservé, effets sur solde cohérents |
-| P106 | Enveloppe de la semaine et navigation de semaine | Plafond local à la semaine, dépenses effectives affichées séparément |
+| P106 | Enveloppe du cycle de paie et navigation de cycle | Plafond local au cycle, dépenses effectives affichées séparément |
 | P107 | Paramètres de paie et valeurs invalides | Paramètres persistés, salaire prévu sans effet automatique sur les soldes |
 
 ## P2 — épargne et analyses
@@ -74,7 +74,7 @@ Le compte rendu de la [session 065](../sessions/065-finance-categories.md) déta
 
 | ID | Contrôle | Résultat attendu |
 | --- | --- | --- |
-| P401 | Export JSON dans un document Android | Format et version corrects, 19 tables Finance, identifiants et relations présents, Notes exclues |
+| P401 | Export JSON dans un document Android | Format et version corrects, 21 tables Finance (schéma v11), identifiants et relations présents, Notes exclues |
 | P402 | Annuler le sélecteur d’export | Message d’annulation, aucun fichier créé |
 | P501 | Accueil, Opérations, Comptes, Épargne, Plus | Onglet actif lisible, destinations accessibles |
 | P502 | Pages secondaires et retour Android | Plus reste actif et Retour retrouve la liste |
@@ -86,7 +86,7 @@ Le compte rendu de la [session 065](../sessions/065-finance-categories.md) déta
 
 Les résultats réellement exécutés, les écarts et les contrôles restants sont consignés dans le compte rendu de session associé. Les validations historiques sont distinguées des vérifications de cette recette.
 
-Voir la [session 063](../sessions/063-finance-recette-globale.md).
+Voir la [session 063](../sessions/063-finance-recette-globale.md) et la [session 070](../sessions/070-finance-end-to-end.md), rejouée avec les cycles de paie.
 
 ## Protocole reproductible
 
@@ -116,7 +116,7 @@ Voir la [session 063](../sessions/063-finance-recette-globale.md).
 | P103 | Transférer 10 000 Ar entre les deux comptes connus. Vérifier la source, la destination et l’absence de seconde écriture. |
 | P104 | Créer deux dépenses prévues. Payer la première, annuler la seconde et vérifier leurs statuts et le lien du paiement. |
 | P105 | Corriger une dépense avec un motif, puis l’annuler. Comparer le journal d’audit et le solde. |
-| P106 | Créer une enveloppe de catégorie, changer de semaine puis revenir. Vérifier le plafond et les dépenses de chaque semaine. |
+| P106 | Créer une enveloppe de catégorie, changer de cycle puis revenir. Vérifier le plafond et les dépenses de chaque cycle. |
 | P107 | Essayer un jour de paie hors plage, puis enregistrer le jour 25 et des montants. Vérifier qu’aucun revenu réel n’est créé. |
 | P201 | Créer un objectif de 80 000 Ar et lui affecter 20 000 Ar depuis un compte connu. Comparer trésorerie, réservé et libre. |
 | P202 | Demander une affectation supérieure au solde. Vérifier le refus et l’absence d’événement supplémentaire. |
@@ -134,7 +134,7 @@ Voir la [session 063](../sessions/063-finance-recette-globale.md).
 | P305 | Ouvrir un stock de 20 kg valorisé à 80 000 Ar. Consommer 5 kg, retirer 2 kg avec motif et essayer une quantité excessive. |
 | P306 | Relier une dépense existante à un achat de stock et une autre à un équipement. Vérifier les liens et l’exclusion de l’équipement de la marge. |
 | P307 | Renseigner les hypothèses de simulation et comparer les scénarios 50, 70 et 100. Clore le cycle le jour du début, puis relancer l’application. |
-| P401 | Exporter vers Downloads. Vérifier le JSON, les 19 tables, les identifiants uniques et les références. Supprimer uniquement le fichier de test. |
+| P401 | Exporter vers Downloads. Vérifier le JSON, les 21 tables, les identifiants uniques et les références. Supprimer uniquement le fichier de test. |
 | P402 | Ouvrir le sélecteur puis revenir avec Retour Android. Vérifier le message et l’absence de nouveau fichier. |
 | P501 | Ouvrir successivement les cinq onglets et vérifier la sélection de chacun. |
 | P502 | Depuis Plus, ouvrir chaque page secondaire puis revenir avec Retour Android. Vérifier que Plus reste sélectionné. |

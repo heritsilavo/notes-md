@@ -3,6 +3,7 @@ import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {NavigationProp, ParamListBase} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Icon, Text} from 'react-native-paper';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
 import AppSwitcher from '../../../../app/modules/AppSwitcher/AppSwitcher';
 import {ThemeColor} from '../../../../constants/colors';
 import {FINANCE_MORE_ITEMS} from '../../navigation/finance-navigation';
@@ -20,6 +21,7 @@ export default function FinanceMoreScreen({navigation}: Props) {
           </View>
           <AppSwitcher navigation={navigation} currentApp="finance" />
         </View>
+        <FinanceScreenIntro text="Tous les autres outils de Finance sont ici : comptes, activités, analyses, charges récurrentes et paramètres." />
         <View style={styles.list}>
           {FINANCE_MORE_ITEMS.map((item, index) => (
             <Pressable

@@ -4,7 +4,7 @@ import {FINANCE_MORE_ITEMS, FINANCE_TABS, getFinanceTabForRoute} from '../src/mo
 
 describe('Navigation Finance', () => {
   it('associe chaque destination à un seul onglet visible', () => {
-    expect(FINANCE_TABS.map(tab => tab.label)).toEqual(['Accueil', 'Opérations', 'Comptes', 'Épargne', 'Plus']);
+    expect(FINANCE_TABS.map(tab => tab.label)).toEqual(['Accueil', 'Opérations', 'Enveloppes', 'Épargne', 'Plus']);
     const routes = [...FINANCE_TABS, ...FINANCE_MORE_ITEMS].map(item => item.route);
     expect(new Set(routes).size).toBe(routes.length);
     FINANCE_TABS.forEach(tab => expect(getFinanceTabForRoute(tab.route)).toBe(tab.route));

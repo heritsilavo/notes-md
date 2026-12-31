@@ -34,15 +34,6 @@ export function asLocalDate(value: string): LocalDate {
   return value as LocalDate;
 }
 
-export function asWeekStartLocalDate(value: string): LocalDate {
-  const date = asLocalDate(value);
-  const [year, month, day] = date.split('-').map(Number);
-  if (new Date(Date.UTC(year, month - 1, day)).getUTCDay() !== 1) {
-    throw new Error('Une enveloppe hebdomadaire doit commencer un lundi.');
-  }
-  return date;
-}
-
 export type FinancialAccountKind =
   | 'cash'
   | 'bank'
@@ -202,9 +193,19 @@ export type FinanceRecurringRule = {
   active: boolean;
 };
 
-export type WeeklyBudget = {
+/** Cycle de paie identifié par le mois (AAAA-MM) où il commence, quel que soit le jour de paie. */
+export type PayCycleKey = string;
+
+export function asPayCycleKey(value: string): PayCycleKey {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+    throw new Error('Le cycle de paie doit être au format AAAA-MM.');
+  }
+  return value;
+}
+
+export type CycleBudget = {
   id: string;
-  weekStart: LocalDate;
+  cycleKey: PayCycleKey;
   categoryId: string;
   allocatedMGA: NonNegativeAmountMGA;
 };

@@ -9,6 +9,8 @@ import type {FinancialAccount, RecurringCadence} from '../../domain/types';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import {formatMoneyMGA} from '../../format-finance';
 import FinanceCategorySelector from '../../components/FinanceCategorySelector/FinanceCategorySelector';
+import FinanceFormModal from '../../components/FinanceFormModal/FinanceFormModal';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
 import {useFinanceCategories} from '../../hooks/useFinanceCategories';
 import {categoryLabel} from '../../domain/categories';
 
@@ -37,6 +39,9 @@ export default function FinanceRecurringScreen({navigation}: Props) {
   const [variableAmounts, setVariableAmounts] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showRuleForm, setShowRuleForm] = useState(false);
+  const [variableRuleId, setVariableRuleId] = useState<string | null>(null);
+  const variableRule = rules.find(rule => rule.id === variableRuleId);
 
   const load = useCallback(async () => {
     const [nextAccounts, nextRules, nextPlanned] = await Promise.all([
@@ -91,6 +96,7 @@ export default function FinanceRecurringScreen({navigation}: Props) {
       setDescription('');
       setAmount('');
       setCategoryId('');
+      setShowRuleForm(false);
       setMessage('Charge enregistrée. Les échéances restent prévues jusqu’à confirmation du paiement.');
       await load();
     } catch (error) {
@@ -123,6 +129,7 @@ export default function FinanceRecurringScreen({navigation}: Props) {
     try {
       await FinanceLocalService.createNextRecurringOccurrence(ruleId, parsed);
       setVariableAmounts(current => ({...current, [ruleId]: ''}));
+      setVariableRuleId(null);
       setMessage('Occurrence prévue créée ; elle ne change pas encore le solde.');
       await load();
     } catch (error) {
@@ -159,31 +166,8 @@ export default function FinanceRecurringScreen({navigation}: Props) {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineSmall" style={styles.title}>Charges récurrentes</Text>
-        <Text style={styles.muted}>Les échéances créent des opérations prévues, jamais des paiements automatiques.</Text>
-        <Card style={styles.card}>
-          <Card.Content style={styles.form}>
-            <Text variant="titleMedium">Nouvelle règle</Text>
-            <TextInput label="Nom" value={name} onChangeText={setName} mode="outlined" />
-            <TextInput label="Description affichée (facultative)" value={description} onChangeText={setDescription} mode="outlined" />
-            <TextInput label="Montant fixe (laisser vide si variable)" value={amount} onChangeText={setAmount} keyboardType="number-pad" mode="outlined" />
-            <SegmentedButtons
-              value={cadence}
-              onValueChange={value => setCadence(value as RecurringCadence)}
-              buttons={[{value: 'monthly', label: 'Mensuelle'}, {value: 'weekly', label: 'Hebdomadaire'}]}
-            />
-            <TextInput label="Répéter chaque (périodes)" value={intervalCount} onChangeText={setIntervalCount} keyboardType="number-pad" mode="outlined" />
-            <TextInput label="Prochaine échéance (AAAA-MM-JJ)" value={nextDueOn} onChangeText={setNextDueOn} mode="outlined" />
-            <FinanceCategorySelector value={categoryId} onChange={id => setCategoryId(id ?? '')}
-              categories={categories} ranked={ranked} onCreate={createCategory} optional />
-            <Text variant="titleSmall">Compte prévu</Text>
-            <RadioButton.Group value={accountId} onValueChange={setAccountId}>
-              {accounts.filter(account => account.active).map(account => (
-                <RadioButton.Item key={account.id} label={account.name} value={account.id} />
-              ))}
-            </RadioButton.Group>
-            <Button mode="contained" onPress={saveRule} disabled={!accountId || busy}>Enregistrer la règle</Button>
-          </Card.Content>
-        </Card>
+        <FinanceScreenIntro text="Une charge récurrente (loyer, abonnement) crée des échéances prévues. Rien n’est payé automatiquement : tu confirmes chaque paiement dans Opérations." />
+        <Button mode="contained" onPress={() => { setMessage(''); setName(''); setDescription(''); setAmount(''); setShowRuleForm(true); }}>Nouvelle charge récurrente</Button>
 
         <Card style={styles.card}>
           <Card.Content style={styles.form}>
@@ -226,16 +210,7 @@ export default function FinanceRecurringScreen({navigation}: Props) {
                 {rule.categoryId ? ` · ${categoryLabel(rule.categoryId, categories)}` : ''}
               </Text>
               {rule.active && rule.amountMGA === null ? (
-                <View style={styles.form}>
-                  <TextInput
-                    label="Montant estimé pour cette échéance (Ar)"
-                    value={variableAmounts[rule.id] ?? ''}
-                    onChangeText={value => setVariableAmounts(current => ({...current, [rule.id]: value}))}
-                    keyboardType="number-pad"
-                    mode="outlined"
-                  />
-                  <Button mode="outlined" onPress={() => createVariableOccurrence(rule.id)} disabled={busy}>Créer la prochaine occurrence</Button>
-                </View>
+                <Button mode="outlined" onPress={() => { setMessage(''); setVariableRuleId(rule.id); }} disabled={busy}>Saisir le montant de l’échéance</Button>
               ) : null}
             </Card.Content>
           </Card>
@@ -244,6 +219,57 @@ export default function FinanceRecurringScreen({navigation}: Props) {
         {message ? <Text style={styles.message}>{message}</Text> : null}
         <Button onPress={() => navigation.goBack()}>Retour</Button>
       </ScrollView>
+
+      <FinanceFormModal
+        error={message}
+        visible={showRuleForm}
+        title="Nouvelle règle"
+        onDismiss={() => setShowRuleForm(false)}
+        footer={(
+          <>
+            <Button onPress={() => setShowRuleForm(false)}>Annuler</Button>
+            <Button mode="contained" onPress={saveRule} disabled={!accountId || busy}>Enregistrer la règle</Button>
+          </>
+        )}>
+        <TextInput label="Nom" value={name} onChangeText={setName} mode="outlined" />
+        <TextInput label="Description affichée (facultative)" value={description} onChangeText={setDescription} mode="outlined" />
+        <TextInput label="Montant fixe (laisser vide si variable)" value={amount} onChangeText={setAmount} keyboardType="number-pad" mode="outlined" />
+        <SegmentedButtons
+          value={cadence}
+          onValueChange={value => setCadence(value as RecurringCadence)}
+          buttons={[{value: 'monthly', label: 'Mensuelle'}, {value: 'weekly', label: 'Hebdomadaire'}]}
+        />
+        <TextInput label="Répéter chaque (périodes)" value={intervalCount} onChangeText={setIntervalCount} keyboardType="number-pad" mode="outlined" />
+        <TextInput label="Prochaine échéance (AAAA-MM-JJ)" value={nextDueOn} onChangeText={setNextDueOn} mode="outlined" />
+        <FinanceCategorySelector value={categoryId} onChange={id => setCategoryId(id ?? '')}
+          categories={categories} ranked={ranked} onCreate={createCategory} optional />
+        <Text variant="titleSmall">Compte prévu</Text>
+        <RadioButton.Group value={accountId} onValueChange={setAccountId}>
+          {accounts.filter(account => account.active).map(account => (
+            <RadioButton.Item key={account.id} label={account.name} value={account.id} />
+          ))}
+        </RadioButton.Group>
+      </FinanceFormModal>
+
+      <FinanceFormModal
+        error={message}
+        visible={variableRuleId !== null}
+        title={`Échéance : ${variableRule?.name ?? ''}`}
+        onDismiss={() => setVariableRuleId(null)}
+        footer={(
+          <>
+            <Button onPress={() => setVariableRuleId(null)}>Annuler</Button>
+            <Button mode="outlined" onPress={() => { if (variableRuleId) { createVariableOccurrence(variableRuleId); } }} disabled={busy}>Créer la prochaine occurrence</Button>
+          </>
+        )}>
+        <TextInput
+          label="Montant estimé pour cette échéance (Ar)"
+          value={variableRule ? (variableAmounts[variableRule.id] ?? '') : ''}
+          onChangeText={value => { if (variableRule) { setVariableAmounts(current => ({...current, [variableRule.id]: value})); } }}
+          keyboardType="number-pad"
+          mode="outlined"
+        />
+      </FinanceFormModal>
     </SafeAreaView>
   );
 }

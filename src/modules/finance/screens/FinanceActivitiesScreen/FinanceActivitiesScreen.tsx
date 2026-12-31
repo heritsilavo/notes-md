@@ -1,9 +1,11 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {ScrollView, StyleSheet, View} from 'react-native';
+import {Alert, ScrollView, StyleSheet, View} from 'react-native';
 import {NavigationProp, ParamListBase, useIsFocused} from '@react-navigation/native';
 import {Picker} from '@react-native-picker/picker';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Button, Card, Dialog, Divider, Portal, SegmentedButtons, Text, TextInput} from 'react-native-paper';
+import {Button, Card, Divider, SegmentedButtons, Text, TextInput} from 'react-native-paper';
+import FinanceFormModal from '../../components/FinanceFormModal/FinanceFormModal';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
 import {FinanceActivityService} from '../../infrastructure/finance-activity-service';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import {simulateCapacity} from '../../domain/activities';
@@ -420,12 +422,19 @@ export default function FinanceActivitiesScreen({navigation}: Props) {
     }
   }, [simulationMortality, simulationSalePrice, simulationStarterCost, simulationUnitCost]);
 
-  const closeCycle = async () => {
+  const closeCycle = () => {
     if (!selectedCycle) {
       return;
     }
-    await runAction(() => FinanceActivityService.closeCycle(selectedCycle.id, new Date().toISOString()),
-      'Cycle clôturé. Son résultat reste inconnu si des coûts sont incomplets.');
+    Alert.alert('Clore ce cycle ?', 'La clôture est définitive : tu ne pourras plus y ajouter de vente, de coût ou de mouvement.', [
+      {text: 'Garder ouvert', style: 'cancel'},
+      {
+        text: 'Clore le cycle',
+        style: 'destructive',
+        onPress: () => runAction(() => FinanceActivityService.closeCycle(selectedCycle.id, new Date().toISOString()),
+          'Cycle clôturé. Son résultat reste inconnu si des coûts sont incomplets.'),
+      },
+    ]);
   };
 
   const openDialog = (kind: Exclude<DialogKind, null>) => {
@@ -449,6 +458,7 @@ export default function FinanceActivitiesScreen({navigation}: Props) {
           <Button compact onPress={() => navigation.goBack()}>Retour</Button>
         </View>
 
+        <FinanceScreenIntro text="Une activité (par exemple un élevage) suit ses cycles, ses ventes et ses coûts. Commence par créer une activité, puis ouvre un cycle." />
         {message ? <Card style={styles.message}><Card.Content><Text>{message}</Text></Card.Content></Card> : null}
 
         <Card style={styles.card}>
@@ -659,12 +669,17 @@ export default function FinanceActivitiesScreen({navigation}: Props) {
         ) : null}
       </ScrollView>
 
-      <Portal>
-        <Dialog visible={dialog !== null} onDismiss={() => setDialog(null)}>
-          <Dialog.Title>{dialogTitle(dialog)}</Dialog.Title>
-          <Dialog.ScrollArea>
-            <ScrollView contentContainerStyle={styles.dialogContent}>
-              {message ? <Text accessibilityLiveRegion="polite" style={styles.dialogError}>{message}</Text> : null}
+      <FinanceFormModal
+        error={message}
+        visible={dialog !== null}
+        title={dialogTitle(dialog)}
+        onDismiss={() => setDialog(null)}
+        footer={
+          <>
+            <Button disabled={busy} onPress={() => setDialog(null)}>Annuler</Button>
+            <Button loading={busy} disabled={busy} onPress={save}>Enregistrer</Button>
+          </>
+        }>
               {dialog === 'activity' ? (
                 <>
                   <TextInput label="Nom de l’activité" value={name} onChangeText={setName} mode="outlined" />
@@ -815,14 +830,7 @@ export default function FinanceActivitiesScreen({navigation}: Props) {
                   <Text variant="bodySmall" style={styles.muted}>L’achat reste visible dans la trésorerie ; il est exclu de la marge initiale des cycles.</Text>
                 </>
               ) : null}
-            </ScrollView>
-          </Dialog.ScrollArea>
-          <Dialog.Actions>
-            <Button disabled={busy} onPress={() => setDialog(null)}>Annuler</Button>
-            <Button loading={busy} disabled={busy} onPress={save}>Enregistrer</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      </FinanceFormModal>
     </SafeAreaView>
   );
 }
@@ -864,8 +872,6 @@ const styles = StyleSheet.create({
   divider: {marginVertical: 12},
   actionGrid: {gap: 8, marginTop: 10},
   inputGrid: {gap: 8, marginTop: 12},
-  dialogContent: {paddingHorizontal: 4, gap: 8},
-  dialogError: {color: '#B3261E'},
   fieldLabel: {marginTop: 8},
   input: {marginTop: 8},
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
@@ -9,13 +9,29 @@ import BiometricLockScreen from '../../components/AuthScreen/BiometricLockScreen
 import {useAuth} from '../../contexts/AuthContext';
 import {appModules} from '../modules/appModules';
 import {AppModuleProvider} from '../modules/AppModuleContext';
+import {getLastAppModuleId} from '../../services/last-app-storage';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function ApplicationNavigator() {
   const {loading, biometricLocked} = useAuth();
+  const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList | null>(null);
 
-  if (loading) {
+  useEffect(() => {
+    let active = true;
+    getLastAppModuleId().then(moduleId => {
+      if (!active) {
+        return;
+      }
+      const lastModule = moduleId ? appModules.findById(moduleId) : undefined;
+      setInitialRoute(lastModule?.entryRoute ?? EnumRouteNames.HOME);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading || initialRoute === null) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color="#0A2540" />
@@ -31,7 +47,7 @@ export default function ApplicationNavigator() {
         <Stack.Navigator
           id={undefined}
           screenOptions={{headerShown: false}}
-          initialRouteName={EnumRouteNames.HOME}>
+          initialRouteName={initialRoute}>
           {appModules.getScreens().map(screen => (
             <Stack.Screen
               key={screen.name}

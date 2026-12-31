@@ -8,6 +8,7 @@ const FINANCE_TABLES = [
   'financial_transactions',
   'financial_planned_transactions',
   'finance_weekly_budgets',
+  'finance_cycle_budgets',
   'finance_settings',
   'financial_audit_events',
   'finance_savings_goals',

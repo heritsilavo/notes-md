@@ -6,6 +6,8 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../src/modules/notes/screens/HomeScreen/HomeScreen', () => () => null);
 jest.mock('../src/modules/notes/screens/NoteEditorScreen/NoteEditorScreen', () => () => null);
 jest.mock('../src/modules/notes/screens/WaitingActionListScreen/WaitingActionListScreen', () => () => null);
