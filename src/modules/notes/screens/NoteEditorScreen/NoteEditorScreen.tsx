@@ -207,7 +207,6 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
   // Note modification logic
   const modifierUneNote = useCallback(async () => {
     setIsLoading(true);
-    console.log("note existante", initialNote);
 
     try {
       const isConnected = await connectionService.isConnected();
@@ -232,11 +231,8 @@ export default function NoteEditorScreen({ route, navigation }: NoteEditorScreen
         status: 'modified',
         date_modification: new Date().toISOString(),
       };
-      console.log("LOCALE UPDATE DTO:", localUpdateDTO);
 
-
-      const updatedNote = await WatermelonNoteService.updateWithWaitingAction(initialNote.id, localUpdateDTO);
-      console.log("Note updated successfully:", updatedNote);
+      await WatermelonNoteService.updateWithWaitingAction(initialNote.id, localUpdateDTO);
       const syncResult = canSync ? await WatermelonWaitingActionService.applyAndDeleteAll(user!.id) : null;
       if (syncResult && (syncResult.failed > 0 || syncResult.applied === 0)) {
         showToast('error', 'Note updated locally', 'Synchronization is pending. Retry when the connection is available.');
