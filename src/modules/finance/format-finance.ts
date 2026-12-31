@@ -8,6 +8,14 @@ export function formatMoneyMGA(amount: number | null): string {
   return `${formatted} Ar`;
 }
 
+/** Date locale AAAA-MM-JJ affichée en français, sans heure (ex. « 28 déc. 2026 »). */
+export function formatFinanceDay(localDate: string): string {
+  return new Intl.DateTimeFormat('fr-MG', {
+    dateStyle: 'medium',
+    timeZone: 'Indian/Antananarivo',
+  }).format(new Date(`${localDate}T12:00:00.000Z`));
+}
+
 export function formatFinanceDate(value: string): string {
   return new Intl.DateTimeFormat('fr-MG', {
     dateStyle: 'medium',

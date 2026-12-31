@@ -14,6 +14,8 @@ const Form =
 const List =
   require('../src/modules/roadmaps/screens/RoadmapListScreen/RoadmapListScreen').default;
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('react-native', () => ({
   Alert: {alert: jest.fn()},
   StyleSheet: {create: s => s},

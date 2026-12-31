@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Keyboard, Pressable, StyleSheet, View} from 'react-native';
 import {createNavigatorFactory, TabRouter, useNavigationBuilder} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Icon, Text} from 'react-native-paper';
+import {Icon, MD3LightTheme, Text, ThemeProvider} from 'react-native-paper';
 import {ThemeColor} from '../../../constants/colors';
 import {EnumRouteNames} from '../../../types/enum-route-names';
 import FinanceHomeScreen from '../screens/FinanceHomeScreen/FinanceHomeScreen';
@@ -85,22 +85,38 @@ function FinanceTabNavigator({children}: {children: React.ReactNode}) {
   );
 }
 
+// Couleurs NoteMD pour tous les contrôles Finance, à la place du violet par défaut de Paper.
+const FINANCE_THEME = {
+  ...MD3LightTheme,
+  colors: {
+    ...MD3LightTheme.colors,
+    primary: ThemeColor.primary,
+    onPrimary: '#FFFFFF',
+    primaryContainer: '#E5EDF6',
+    onPrimaryContainer: ThemeColor.primary,
+    secondaryContainer: '#E5EDF6',
+    onSecondaryContainer: ThemeColor.primary,
+  },
+};
+
 const FinanceTabs = createNavigatorFactory(FinanceTabNavigator)();
 
 export default function FinanceNavigator() {
   return (
-    <FinanceTabs.Navigator>
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_HOME} component={FinanceHomeScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_OPERATIONS} component={FinanceOperationsScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_ACCOUNTS} component={FinanceAccountsScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_SAVINGS} component={FinanceSavingsScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_MORE} component={FinanceMoreScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_BUDGETS} component={FinanceBudgetsScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_ACTIVITIES} component={FinanceActivitiesScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_ANALYTICS} component={FinanceAnalyticsScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_RECURRING} component={FinanceRecurringScreen} />
-      <FinanceTabs.Screen name={EnumRouteNames.FINANCE_SETTINGS} component={FinanceSettingsScreen} />
-    </FinanceTabs.Navigator>
+    <ThemeProvider theme={FINANCE_THEME}>
+      <FinanceTabs.Navigator>
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_HOME} component={FinanceHomeScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_OPERATIONS} component={FinanceOperationsScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_ACCOUNTS} component={FinanceAccountsScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_SAVINGS} component={FinanceSavingsScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_MORE} component={FinanceMoreScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_BUDGETS} component={FinanceBudgetsScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_ACTIVITIES} component={FinanceActivitiesScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_ANALYTICS} component={FinanceAnalyticsScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_RECURRING} component={FinanceRecurringScreen} />
+        <FinanceTabs.Screen name={EnumRouteNames.FINANCE_SETTINGS} component={FinanceSettingsScreen} />
+      </FinanceTabs.Navigator>
+    </ThemeProvider>
   );
 }
 

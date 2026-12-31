@@ -288,5 +288,19 @@ export const migrations = schemaMigrations({
         }),
       ],
     },
+    {
+      // Les enveloppes hebdomadaires restent en place : la table n'est ni modifiée ni convertie.
+      toVersion: 11,
+      steps: [
+        createTable({
+          name: 'finance_cycle_budgets',
+          columns: [
+            { name: 'cycle_key', type: 'string', isIndexed: true },
+            { name: 'category_id', type: 'string' },
+            { name: 'allocated_mga', type: 'number' },
+          ],
+        }),
+      ],
+    },
   ],
 })

@@ -25,8 +25,9 @@ const references = {
 const backup = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 assert.equal(backup.format, 'notemd-finance-backup');
 assert.equal(backup.formatVersion, 1);
-assert.ok([9, 10].includes(backup.databaseSchemaVersion));
+assert.ok([9, 10, 11].includes(backup.databaseSchemaVersion));
 if (backup.databaseSchemaVersion >= 10) {expected.push('finance_categories');}
+if (backup.databaseSchemaVersion >= 11) {expected.push('finance_cycle_budgets');}
 assert.deepEqual(Object.keys(backup.tables).sort(), [...expected].sort());
 const ids = Object.fromEntries(expected.map(table => {
   const rows = backup.tables[table];

@@ -11,6 +11,7 @@ import FinancialAccountModel from '../models/FinancialAccountModel'
 import FinancialTransactionModel from '../models/FinancialTransactionModel'
 import FinancialPlannedTransactionModel from '../models/FinancialPlannedTransactionModel'
 import FinanceWeeklyBudgetModel from '../models/FinanceWeeklyBudgetModel'
+import FinanceCycleBudgetModel from '../models/FinanceCycleBudgetModel'
 import FinanceSettingsModel from '../models/FinanceSettingsModel'
 import FinancialAuditEventModel from '../models/FinancialAuditEventModel'
 import FinanceSavingsGoalModel from '../models/FinanceSavingsGoalModel'
@@ -46,6 +47,7 @@ export const database = new Database({
     FinancialTransactionModel,
     FinancialPlannedTransactionModel,
     FinanceWeeklyBudgetModel,
+    FinanceCycleBudgetModel,
     FinanceSettingsModel,
     FinancialAuditEventModel,
     FinanceSavingsGoalModel,

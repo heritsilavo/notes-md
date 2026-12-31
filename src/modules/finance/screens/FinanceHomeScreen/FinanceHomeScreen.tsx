@@ -1,18 +1,24 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {ScrollView, StyleSheet, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {NavigationProp, ParamListBase, useIsFocused} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Button, Card, Divider, Text} from 'react-native-paper';
+import {Button, Card, Divider, Icon, Text} from 'react-native-paper';
 import AppSwitcher from '../../../../app/modules/AppSwitcher/AppSwitcher';
 import {ThemeColor} from '../../../../constants/colors';
-import {calculateAccountBalance, calculateEnvelope, calculateTotalBalance, calculateWeeklySpending} from '../../domain/calculations';
-import {asNonNegativeAmountMGA} from '../../domain/money';
-import {asISODateTime} from '../../domain/types';
-import {getPayCycleRangeForInstant, getWeekStartLocalDateForInstant} from '../../domain/periods';
-import {FinanceLocalService} from '../../infrastructure/finance-local-service';
-import {formatFinanceDate, formatLocalDate, formatMoneyMGA, transactionLabel} from '../../format-finance';
-import type {FinancialAccount, FinancialTransaction, PlannedFinancialTransaction} from '../../domain/types';
 import {EnumRouteNames} from '../../../../types/enum-route-names';
+import CycleSummaryCard from '../../components/CycleSummaryCard/CycleSummaryCard';
+import EnvelopeProgress from '../../components/EnvelopeProgress/EnvelopeProgress';
+import {calculateAccountBalance, calculateTotalBalance} from '../../domain/calculations';
+import {buildCycleBudgetOverview} from '../../domain/cycle-budgets';
+import type {CycleBudgetOverview} from '../../domain/cycle-budgets';
+import type {FinanceCategory} from '../../domain/categories';
+import {getPayCycleKeyForInstant, getPayCycleRangeForKey} from '../../domain/periods';
+import {cycleLabel} from '../../domain/reports';
+import {asISODateTime} from '../../domain/types';
+import type {FinancialAccount, FinancialTransaction, PlannedFinancialTransaction} from '../../domain/types';
+import {formatFinanceDate, formatLocalDate, formatMoneyMGA, transactionLabel} from '../../format-finance';
+import {FinanceCategoryService} from '../../infrastructure/finance-category-service';
+import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 
 type Props = {navigation: NavigationProp<ParamListBase>};
 
@@ -20,13 +26,18 @@ type DashboardData = {
   accounts: FinancialAccount[];
   transactions: FinancialTransaction[];
   planned: PlannedFinancialTransaction[];
+  categories: FinanceCategory[];
   balance: ReturnType<typeof calculateTotalBalance>;
-  spending: ReturnType<typeof calculateWeeklySpending>;
-  envelope: ReturnType<typeof calculateEnvelope> | null;
-  weekStart: string;
+  overview: CycleBudgetOverview;
+  hasEverBudgeted: boolean;
+  cycleDates: string;
   nextPayAt: string;
   expectedSalaryMGA: number | null;
 };
+
+type SetupStep = {label: string; hint: string; done: boolean; route: EnumRouteNames};
+
+const HOME_ENVELOPES = 4;
 
 export default function FinanceHomeScreen({navigation}: Props) {
   const focused = useIsFocused();
@@ -36,31 +47,26 @@ export default function FinanceHomeScreen({navigation}: Props) {
   const load = useCallback(async () => {
     try {
       setFailed(false);
-      const [accounts, transactions, planned, budgets, settings] = await Promise.all([
+      const [accounts, transactions, planned, budgets, settings, catalog] = await Promise.all([
         FinanceLocalService.getAccounts(),
         FinanceLocalService.getTransactions(),
         FinanceLocalService.getPlannedTransactions(),
-        FinanceLocalService.getWeeklyBudgets(),
+        FinanceLocalService.getCycleBudgets(),
         FinanceLocalService.getSettings(),
+        FinanceCategoryService.getCatalog(),
       ]);
       const now = asISODateTime(new Date());
-      const spending = calculateWeeklySpending(transactions, now, {timeZone: settings.timeZone});
-      const payCycle = getPayCycleRangeForInstant(now, settings.payDay, settings.timeZone);
-      const weekStart = getWeekStartLocalDateForInstant(now, settings.timeZone);
-      const weekBudgets = budgets.filter(budget => budget.weekStart === weekStart);
-      const totalAllocation = weekBudgets.reduce((sum, budget) => sum + budget.allocatedMGA, 0);
-      const envelope = weekBudgets.length
-        ? calculateEnvelope(asNonNegativeAmountMGA(totalAllocation), spending.amountMGA)
-        : null;
+      const cycle = getPayCycleKeyForInstant(now, settings.payDay, settings.timeZone);
       setData({
         accounts,
         transactions,
         planned: planned.filter(item => item.status === 'planned'),
+        categories: catalog.categories,
         balance: calculateTotalBalance(accounts, transactions),
-        spending,
-        envelope,
-        weekStart,
-        nextPayAt: payCycle.endExclusive,
+        overview: buildCycleBudgetOverview(budgets, transactions, cycle, now, settings),
+        hasEverBudgeted: budgets.length > 0,
+        cycleDates: cycleLabel(cycle, settings.payDay),
+        nextPayAt: getPayCycleRangeForKey(cycle, settings.payDay, settings.timeZone).endExclusive,
         expectedSalaryMGA: settings.expectedSalaryMGA,
       });
     } catch {
@@ -75,6 +81,13 @@ export default function FinanceHomeScreen({navigation}: Props) {
   }, [focused, load]);
 
   const navigate = (route: EnumRouteNames) => navigation.navigate(route);
+  const overview = data?.overview;
+  const steps: SetupStep[] = data ? [
+    {label: 'Ajoute un compte', hint: 'Espèces, banque ou mobile money, avec son solde.', done: data.accounts.length > 0, route: EnumRouteNames.FINANCE_ACCOUNTS},
+    {label: 'Indique ta paie', hint: 'Le jour et le montant attendu définissent ton cycle.', done: data.expectedSalaryMGA !== null, route: EnumRouteNames.FINANCE_SETTINGS},
+    {label: 'Crée tes enveloppes', hint: 'Un montant par catégorie pour tenir jusqu’à la prochaine paie.', done: data.hasEverBudgeted, route: EnumRouteNames.FINANCE_BUDGETS},
+  ] : [];
+  const showSetup = data !== null && (data.accounts.length === 0 || !data.hasEverBudgeted);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -82,7 +95,7 @@ export default function FinanceHomeScreen({navigation}: Props) {
         <View style={styles.header}>
           <View>
             <Text variant="headlineSmall" style={styles.title}>Finance</Text>
-            <Text variant="bodyMedium" style={styles.subtitle}>Suivi local de la semaine</Text>
+            <Text variant="bodyMedium" style={styles.muted}>{data ? `Cycle : ${data.cycleDates}` : 'Chargement…'}</Text>
           </View>
           <AppSwitcher navigation={navigation} currentApp="finance" />
         </View>
@@ -91,107 +104,137 @@ export default function FinanceHomeScreen({navigation}: Props) {
           <Card style={styles.card}><Card.Content><Text>Impossible de charger les données Finance.</Text><Button onPress={load}>Réessayer</Button></Card.Content></Card>
         ) : null}
 
-        <Card style={styles.balanceCard}>
-          <Card.Content>
-            <Text variant="labelLarge" style={styles.onPrimary}>Trésorerie enregistrée</Text>
-            <Text variant="headlineMedium" style={styles.balance}>
-              {data?.balance.status === 'known'
-                ? formatMoneyMGA(data.balance.amountMGA)
-                : 'À renseigner'}
-            </Text>
-            <Text variant="bodySmall" style={styles.onPrimary}>
-              Calculée depuis les soldes d’ouverture confirmés et les opérations effectives.
-            </Text>
-          </Card.Content>
-        </Card>
+        {overview ? (
+          <CycleSummaryCard overview={overview}>
+            <Button
+              mode="contained"
+              icon="plus"
+              buttonColor={ThemeColor.secondary}
+              textColor={ThemeColor.primary}
+              style={styles.heroButton}
+              onPress={() => navigation.navigate(EnumRouteNames.FINANCE_OPERATIONS, {openForm: true})}>
+              Nouvelle opération
+            </Button>
+          </CycleSummaryCard>
+        ) : null}
 
-        <Card style={styles.card}>
-          <Card.Content>
-            <Text variant="titleMedium">Cette semaine</Text>
-            <Text variant="bodySmall" style={styles.muted}>{data?.weekStart ?? '—'} · lundi au dimanche</Text>
-            <Divider style={styles.divider} />
-            <View style={styles.metricRow}>
-              <Text>Dépenses effectives</Text>
-              <Text variant="titleMedium">{formatMoneyMGA(data?.spending.amountMGA ?? null)}</Text>
-            </View>
-            <View style={styles.metricRow}>
-              <Text>Enveloppes prévues</Text>
-              <Text variant="titleMedium">
-                {data?.envelope ? formatMoneyMGA(data.envelope.remainingMGA) : 'À configurer'}
+        {showSetup ? (
+          <Card style={styles.card}>
+            <Card.Content>
+              <Text variant="titleMedium">Pour bien démarrer</Text>
+              {steps.map(step => (
+                <Pressable key={step.route} accessibilityRole="button" accessibilityState={{checked: step.done}} onPress={() => navigate(step.route)} style={styles.step}>
+                  <Icon source={step.done ? 'check-circle' : 'circle-outline'} size={24} color={step.done ? '#2E7D32' : '#687887'} />
+                  <View style={styles.flex}>
+                    <Text variant="titleSmall">{step.label}</Text>
+                    <Text variant="bodySmall" style={styles.muted}>{step.hint}</Text>
+                  </View>
+                  <Icon source="chevron-right" size={22} color="#687887" />
+                </Pressable>
+              ))}
+            </Card.Content>
+          </Card>
+        ) : null}
+
+        {overview && !showSetup ? (
+          <Card style={styles.card}>
+            <Card.Content>
+              <View style={styles.row}>
+                <Text variant="titleMedium">Enveloppes du cycle</Text>
+                <Button compact onPress={() => navigate(EnumRouteNames.FINANCE_BUDGETS)}>
+                  {overview.envelopes.length ? 'Tout voir' : 'Préparer'}
+                </Button>
+              </View>
+              {overview.envelopes.length ? overview.envelopes.slice(0, HOME_ENVELOPES).map(envelope => (
+                <EnvelopeProgress
+                  key={envelope.budget.id}
+                  envelope={envelope}
+                  categories={data?.categories ?? []}
+                  onPress={() => navigate(EnumRouteNames.FINANCE_BUDGETS)}
+                />
+              )) : (
+                <Text style={styles.muted}>Nouveau cycle : reprends tes enveloppes du cycle précédent ou crées-en de nouvelles.</Text>
+              )}
+            </Card.Content>
+          </Card>
+        ) : null}
+
+        {data && overview ? (
+          <Card style={styles.card}>
+            <Card.Content>
+              <Text variant="titleMedium">Entrées et sorties du cycle</Text>
+              <View style={styles.row}><Text>Revenus reçus</Text><Text style={styles.income}>+ {formatMoneyMGA(overview.incomeMGA)}</Text></View>
+              <View style={styles.row}><Text>Dépenses</Text><Text style={styles.expense}>− {formatMoneyMGA(overview.expenseMGA)}</Text></View>
+              <Divider style={styles.divider} />
+              <Text variant="bodySmall" style={styles.muted}>
+                Prochaine paie le {formatLocalDate(data.nextPayAt)}
+                {data.expectedSalaryMGA === null ? '' : ` · ${formatMoneyMGA(data.expectedSalaryMGA)} attendus`}
               </Text>
-            </View>
-            {data?.envelope?.exceeded ? (
-              <Text style={styles.warning}>Le total effectif dépasse les enveloppes de la semaine.</Text>
-            ) : null}
-          </Card.Content>
-        </Card>
+            </Card.Content>
+          </Card>
+        ) : null}
 
-        <Card style={styles.card}>
-          <Card.Content>
-            <Text variant="titleMedium">Cycle de paie</Text>
-            <Text>Prochaine paie attendue le {data ? formatLocalDate(data.nextPayAt) : '—'}</Text>
-            <Text variant="bodySmall" style={styles.muted}>
-              Référence : {formatMoneyMGA(data?.expectedSalaryMGA ?? null)} · aucun encaissement automatique
-            </Text>
-          </Card.Content>
-        </Card>
-
-        <View style={styles.actions}>
-          <Button mode="contained" icon="plus" onPress={() => navigate(EnumRouteNames.FINANCE_OPERATIONS)}>Nouvelle opération</Button>
-        </View>
-
-        <Card style={styles.card}>
-          <Card.Content>
-            <View style={styles.metricRow}>
-              <Text variant="titleMedium">Comptes</Text>
-              <Button compact onPress={() => navigate(EnumRouteNames.FINANCE_ACCOUNTS)}>Gérer</Button>
-            </View>
-            {data?.accounts.length ? data.accounts.map(account => {
-              const accountBalance = calculateAccountBalance(account, data.transactions);
-              return (
-                <View key={account.id} style={styles.metricRow}>
-                  <Text>{account.name}{account.active ? '' : ' · archivé'}</Text>
-                  <Text>{accountBalance.status === 'known'
-                    ? formatMoneyMGA(accountBalance.amountMGA)
-                    : 'À renseigner'}</Text>
-                </View>
-              );
-            }) : <Text style={styles.muted}>Aucun compte. Ajoute un compte et renseigne son solde daté pour afficher la trésorerie.</Text>}
-          </Card.Content>
-        </Card>
-
-        <Card style={styles.card}>
-          <Card.Content>
-            <View style={styles.metricRow}>
-              <Text variant="titleMedium">À venir</Text>
-              <Text>{data?.planned.length ?? 0}</Text>
-            </View>
-            {data?.planned.length ? data.planned.slice(0, 4).map(item => (
-              <View key={item.id} style={styles.metricRow}>
-                <Text>{item.description || transactionLabel(item.type)}</Text>
-                <Text>{formatMoneyMGA(item.amountMGA)}</Text>
+        {data?.accounts.length ? (
+          <Card style={styles.card}>
+            <Card.Content>
+              <View style={styles.row}>
+                <Text variant="titleMedium">Argent sur tes comptes</Text>
+                <Button compact onPress={() => navigate(EnumRouteNames.FINANCE_ACCOUNTS)}>Gérer</Button>
               </View>
-            )) : <Text style={styles.muted}>Aucune opération planifiée.</Text>}
-          </Card.Content>
-        </Card>
+              <Text variant="headlineSmall" style={styles.title}>
+                {data.balance.status === 'known' ? formatMoneyMGA(data.balance.amountMGA) : 'Solde à renseigner'}
+              </Text>
+              {data.accounts.map(account => {
+                const accountBalance = calculateAccountBalance(account, data.transactions);
+                return (
+                  <View key={account.id} style={styles.row}>
+                    <Text style={styles.flex}>{account.name}{account.active ? '' : ' · archivé'}</Text>
+                    <Text>{accountBalance.status === 'known' ? formatMoneyMGA(accountBalance.amountMGA) : 'À renseigner'}</Text>
+                  </View>
+                );
+              })}
+            </Card.Content>
+          </Card>
+        ) : null}
 
-        <Card style={styles.card}>
-          <Card.Content>
-            <View style={styles.metricRow}>
-              <Text variant="titleMedium">Dernières opérations</Text>
-              <Button compact onPress={() => navigate(EnumRouteNames.FINANCE_OPERATIONS)}>Historique</Button>
-            </View>
-            {data?.transactions.length ? data.transactions.slice(0, 5).map(transaction => (
-              <View key={transaction.id} style={styles.transactionRow}>
-                <View style={styles.transactionDescription}>
-                  <Text>{transaction.description || transactionLabel(transaction.type)}</Text>
-                  <Text variant="bodySmall" style={styles.muted}>{formatFinanceDate(transaction.occurredAt)}</Text>
+        {data?.planned.length ? (
+          <Card style={styles.card}>
+            <Card.Content>
+              <Text variant="titleMedium">À venir ({data.planned.length})</Text>
+              {data.planned.slice(0, 4).map(item => (
+                <View key={item.id} style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text>{item.description || transactionLabel(item.type)}</Text>
+                    <Text variant="bodySmall" style={styles.muted}>{formatLocalDate(item.dueAt)}</Text>
+                  </View>
+                  <Text>{formatMoneyMGA(item.amountMGA)}</Text>
                 </View>
-                <Text>{formatMoneyMGA(transaction.amountMGA)}</Text>
+              ))}
+            </Card.Content>
+          </Card>
+        ) : null}
+
+        {data?.transactions.length ? (
+          <Card style={styles.card}>
+            <Card.Content>
+              <View style={styles.row}>
+                <Text variant="titleMedium">Dernières opérations</Text>
+                <Button compact onPress={() => navigate(EnumRouteNames.FINANCE_OPERATIONS)}>Historique</Button>
               </View>
-            )) : <Text style={styles.muted}>Aucune opération effective enregistrée.</Text>}
-          </Card.Content>
-        </Card>
+              {data.transactions.slice(0, 5).map(transaction => (
+                <View key={transaction.id} style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text>{transaction.description || transactionLabel(transaction.type)}</Text>
+                    <Text variant="bodySmall" style={styles.muted}>{formatFinanceDate(transaction.occurredAt)}</Text>
+                  </View>
+                  <Text>{formatMoneyMGA(transaction.amountMGA)}</Text>
+                </View>
+              ))}
+            </Card.Content>
+          </Card>
+        ) : null}
+
+        <Button mode="outlined" icon="chart-line" onPress={() => navigate(EnumRouteNames.FINANCE_ANALYTICS)}>Voir mes analyses</Button>
       </ScrollView>
     </SafeAreaView>
   );
@@ -202,16 +245,13 @@ const styles = StyleSheet.create({
   content: {padding: 16, paddingBottom: 32, gap: 14},
   header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   title: {color: ThemeColor.primary, fontWeight: '700'},
-  subtitle: {color: '#566676'},
-  card: {borderRadius: 16, backgroundColor: '#FFFFFF'},
-  balanceCard: {borderRadius: 16, backgroundColor: ThemeColor.primary},
-  onPrimary: {color: '#FFFFFF'},
-  balance: {color: '#FFFFFF', fontWeight: '700', marginVertical: 6},
-  divider: {marginVertical: 12},
-  metricRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8},
-  transactionRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 8},
-  transactionDescription: {flex: 1},
   muted: {color: '#687887'},
-  warning: {color: '#9B3F00', marginTop: 8},
-  actions: {gap: 8},
+  card: {borderRadius: 16, backgroundColor: '#FFFFFF'},
+  heroButton: {marginTop: 8},
+  step: {flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8},
+  flex: {flex: 1},
+  row: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8},
+  divider: {marginVertical: 10},
+  income: {color: '#2E7D32', fontWeight: '700'},
+  expense: {color: '#B3261E', fontWeight: '700'},
 });

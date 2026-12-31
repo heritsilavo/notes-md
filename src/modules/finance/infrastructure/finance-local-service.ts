@@ -1,11 +1,11 @@
 import {Q} from '@nozbe/watermelondb';
 import {database} from '../../../database';
+import FinanceCycleBudgetModel from '../../../models/FinanceCycleBudgetModel';
 import FinanceRecurringRuleModel from '../../../models/FinanceRecurringRuleModel';
 import FinanceSavingsAllocationEventModel from '../../../models/FinanceSavingsAllocationEventModel';
 import FinancePlannedSavingsAllocationModel from '../../../models/FinancePlannedSavingsAllocationModel';
 import FinanceSavingsGoalModel from '../../../models/FinanceSavingsGoalModel';
 import FinanceSettingsModel from '../../../models/FinanceSettingsModel';
-import FinanceWeeklyBudgetModel from '../../../models/FinanceWeeklyBudgetModel';
 import FinancialAccountModel from '../../../models/FinancialAccountModel';
 import FinancialAuditEventModel from '../../../models/FinancialAuditEventModel';
 import FinancialPlannedTransactionModel from '../../../models/FinancialPlannedTransactionModel';
@@ -19,14 +19,16 @@ import {
   assertFinancialTransaction,
   asISODateTime,
   asLocalDate,
-  asWeekStartLocalDate,
+  asPayCycleKey,
 } from '../domain/types';
 import type {
+  CycleBudget,
   FinancialAccount,
   FinancialAccountKind,
   FinancialTransaction,
   FinanceRecurringRule,
   NewFinancialTransaction,
+  PayCycleKey,
   PlannedFinancialTransaction,
   PlannedSavingsAllocation,
   RecurringCadence,
@@ -34,7 +36,6 @@ import type {
   SavingsAllocationEventType,
   SavingsGoal,
   SavingsGoalKind,
-  WeeklyBudget,
 } from '../domain/types';
 
 export type FinanceSettings = {
@@ -279,10 +280,10 @@ function localDateAtNoon(date: string): Date {
   return new Date(`${date}T12:00:00.000Z`);
 }
 
-function budgetToDomain(model: FinanceWeeklyBudgetModel): WeeklyBudget {
+function budgetToDomain(model: FinanceCycleBudgetModel): CycleBudget {
   return {
     id: model.id,
-    weekStart: asWeekStartLocalDate(model.week_start),
+    cycleKey: asPayCycleKey(model.cycle_key),
     categoryId: model.category_id,
     allocatedMGA: asNonNegativeAmountMGA(model.allocated_mga),
   };
@@ -1271,49 +1272,74 @@ export const FinanceLocalService = {
     return createdCount;
   },
 
-  async getWeeklyBudgets(): Promise<WeeklyBudget[]> {
-    const models = await database.get<FinanceWeeklyBudgetModel>('finance_weekly_budgets').query().fetch();
+  async getCycleBudgets(): Promise<CycleBudget[]> {
+    const models = await database.get<FinanceCycleBudgetModel>('finance_cycle_budgets').query().fetch();
     return models.map(budgetToDomain);
   },
 
-  async saveWeeklyBudget(input: Omit<WeeklyBudget, 'id'>, editingId?: string): Promise<WeeklyBudget> {
-    const weekStart = asWeekStartLocalDate(input.weekStart);
+  async saveCycleBudget(input: Omit<CycleBudget, 'id'>, editingId?: string): Promise<CycleBudget> {
+    const cycleKey = asPayCycleKey(input.cycleKey);
     if (!input.categoryId.trim()) {
-      throw new Error('Le budget doit avoir une catégorie.');
+      throw new Error('L’enveloppe doit avoir une catégorie.');
     }
     const amount = asNonNegativeAmountMGA(input.allocatedMGA);
-    const collection = database.get<FinanceWeeklyBudgetModel>('finance_weekly_budgets');
-    let saved!: FinanceWeeklyBudgetModel;
+    const collection = database.get<FinanceCycleBudgetModel>('finance_cycle_budgets');
+    let saved!: FinanceCycleBudgetModel;
     await database.write(async () => {
-      const weekBudgets = await collection.query(Q.where('week_start', weekStart)).fetch();
-      const matches = weekBudgets.filter(model => sameCategory(model.category_id, input.categoryId));
-      const editing = editingId ? weekBudgets.find(model => model.id === editingId) : undefined;
-      if (editingId && !editing) {
-        throw new Error('Cette enveloppe ne fait pas partie de la semaine sélectionnée.');
+      const cycleBudgets = await collection.query(Q.where('cycle_key', cycleKey)).fetch();
+      const duplicate = cycleBudgets.find(model =>
+        model.id !== editingId && sameCategory(model.category_id, input.categoryId));
+      if (duplicate) {
+        throw new Error('Une enveloppe existe déjà pour cette catégorie dans ce cycle.');
       }
-      if (editing && !sameCategory(editing.category_id, input.categoryId) && matches.length) {
-        throw new Error('Une enveloppe existe déjà pour cette catégorie et cette semaine.');
-      }
-      if (!editing && matches.length > 1) {
-        throw new Error('Plusieurs enveloppes historiques correspondent. Sélectionne celle à modifier.');
-      }
-      const target = editing ?? matches[0];
-      if (target) {
-        saved = await target.update(model => {
-          if (!sameCategory(model.category_id, input.categoryId)) {
-            model.category_id = input.categoryId;
-          }
+      if (editingId) {
+        const editing = cycleBudgets.find(model => model.id === editingId);
+        if (!editing) {
+          throw new Error('Cette enveloppe ne fait pas partie du cycle sélectionné.');
+        }
+        saved = await editing.update(model => {
+          model.category_id = input.categoryId;
           model.allocated_mga = amount;
         });
       } else {
         saved = await collection.create(model => {
-          model.week_start = weekStart;
+          model.cycle_key = cycleKey;
           model.category_id = input.categoryId;
           model.allocated_mga = amount;
         });
       }
     });
     return budgetToDomain(saved);
+  },
+
+  /** Copie les enveloppes d’un cycle vers un autre, sans toucher aux catégories déjà présentes. */
+  async copyCycleBudgets(fromKey: PayCycleKey, toKey: PayCycleKey): Promise<number> {
+    const source = asPayCycleKey(fromKey);
+    const target = asPayCycleKey(toKey);
+    const collection = database.get<FinanceCycleBudgetModel>('finance_cycle_budgets');
+    let copied = 0;
+    await database.write(async () => {
+      const [sourceBudgets, targetBudgets] = await Promise.all([
+        collection.query(Q.where('cycle_key', source)).fetch(),
+        collection.query(Q.where('cycle_key', target)).fetch(),
+      ]);
+      const missing = sourceBudgets.filter(model =>
+        !targetBudgets.some(existing => sameCategory(existing.category_id, model.category_id)));
+      await database.batch(...missing.map(model => collection.prepareCreate(created => {
+        created.cycle_key = target;
+        created.category_id = model.category_id;
+        created.allocated_mga = model.allocated_mga;
+      })));
+      copied = missing.length;
+    });
+    return copied;
+  },
+
+  async deleteCycleBudget(id: string): Promise<void> {
+    await database.write(async () => {
+      const model = await database.get<FinanceCycleBudgetModel>('finance_cycle_budgets').find(id);
+      await model.destroyPermanently();
+    });
   },
 
   async getSettings(): Promise<FinanceSettings> {

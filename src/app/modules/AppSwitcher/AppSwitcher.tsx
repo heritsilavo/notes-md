@@ -1,9 +1,10 @@
 import React, {useState} from 'react';
 import {Image, StyleSheet, TouchableOpacity} from 'react-native';
 import {Menu} from 'react-native-paper';
-import {EnumRouteNames} from '../../../types/enum-route-names';
 import {ThemeColor} from '../../../constants/colors';
+import {saveLastAppModuleId} from '../../../services/last-app-storage';
 import {useAppModules} from '../AppModuleContext';
+import type {AppModuleDefinition} from '../AppModuleRegistry';
 
 type Props = {
   navigation: any;
@@ -20,9 +21,10 @@ export default function AppSwitcher({navigation, currentApp}: Props) {
     },
   };
 
-  const switchTo = (route: EnumRouteNames) => {
+  const switchTo = (module: AppModuleDefinition) => {
     setVisible(false);
-    navigation.navigate(route);
+    saveLastAppModuleId(module.id);
+    navigation.navigate(module.entryRoute);
   };
 
   return (
@@ -60,7 +62,7 @@ export default function AppSwitcher({navigation, currentApp}: Props) {
             ]}
             accessibilityLabel={`${module.label}${isCurrentApp ? ', application actuelle' : ''}`}
             theme={menuTheme}
-            onPress={() => switchTo(module.entryRoute)}
+            onPress={() => switchTo(module)}
           />
         );
       })}

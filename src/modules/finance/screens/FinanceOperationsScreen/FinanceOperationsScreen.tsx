@@ -3,9 +3,11 @@ import {Alert, ScrollView, StyleSheet, View} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {NavigationProp, ParamListBase, useIsFocused} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {Button, Card, Dialog, Divider, Portal, RadioButton, SegmentedButtons, Text, TextInput} from 'react-native-paper';
+import {Button, Card, Divider, RadioButton, SegmentedButtons, Text, TextInput} from 'react-native-paper';
+import FinanceFormModal from '../../components/FinanceFormModal/FinanceFormModal';
 import {FinanceLocalService} from '../../infrastructure/finance-local-service';
 import FinanceCategorySelector from '../../components/FinanceCategorySelector/FinanceCategorySelector';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
 import {useFinanceCategories} from '../../hooks/useFinanceCategories';
 import {categoryLabel, normalizeCategoryName} from '../../domain/categories';
 import {asISODateTime} from '../../domain/types';
@@ -16,11 +18,11 @@ import {formatFinanceDate, formatMoneyMGA, transactionLabel} from '../../format-
 import type {FinancialAccount, FinancialTransaction, PlannedFinancialTransaction, SavingsAllocationEvent, SavingsGoal} from '../../domain/types';
 import {EnumRouteNames} from '../../../../types/enum-route-names';
 
-type Props = {navigation: NavigationProp<ParamListBase>};
+type Props = {navigation: NavigationProp<ParamListBase>; route?: {params?: {openForm?: boolean}}};
 type TransactionType = 'expense' | 'income' | 'transfer';
 type EntryMode = 'effective' | 'planned';
 
-export default function FinanceOperationsScreen({navigation}: Props) {
+export default function FinanceOperationsScreen({navigation, route}: Props) {
   const focused = useIsFocused();
   const {categories, ranked, refresh: refreshCategories, createCategory} = useFinanceCategories();
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
@@ -50,6 +52,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
   const [paymentReserveInputs, setPaymentReserveInputs] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [nextAccounts, nextTransactions, nextPlanned, nextGoals, nextAllocationEvents] = await Promise.all([
@@ -78,6 +81,27 @@ export default function FinanceOperationsScreen({navigation}: Props) {
       load().catch(() => setError('Impossible de charger les opérations.'));
     }
   }, [focused, load]);
+
+  useEffect(() => {
+    if (focused && route?.params?.openForm) {
+      setFormOpen(true);
+      navigation.setParams({openForm: undefined});
+    }
+  }, [focused, navigation, route?.params?.openForm]);
+
+  // L’écran reste monté : sans cela, une opération garderait l’heure de sa première ouverture.
+  useEffect(() => {
+    if (formOpen) {
+      setType('expense');
+      setMode('effective');
+      setAmount('');
+      setCategory('');
+      setDescription('');
+      setReserveInputs({});
+      setOperationDate(new Date());
+      setError('');
+    }
+  }, [formOpen]);
 
   const save = async () => {
     setError('');
@@ -157,6 +181,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
       setCategory('');
       setDescription('');
       setReserveInputs({});
+      setFormOpen(false);
       await load();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Enregistrement impossible.');
@@ -167,6 +192,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
 
   const markPaid = (item: PlannedFinancialTransaction) => {
     setPaymentReserveInputs({});
+    setError('');
     setPendingPayment(item);
   };
 
@@ -218,6 +244,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
   };
 
   const beginEdit = (transaction: FinancialTransaction) => {
+    setError('');
     setEditing(transaction);
     setEditAmount(String(transaction.amountMGA));
     setEditCategory(transaction.categoryId ?? '');
@@ -329,9 +356,30 @@ export default function FinanceOperationsScreen({navigation}: Props) {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineSmall" style={styles.title}>Opérations</Text>
-        <Card style={styles.card}>
-          <Card.Content style={styles.form}>
-            <Text variant="titleMedium">Ajouter</Text>
+        <FinanceScreenIntro text="Enregistre ici ce que tu gagnes ou dépenses. Une opération « effectuée » modifie le solde du compte ; une opération « prévue » ne le modifie pas." />
+        {visibleAccounts.length === 0 ? (
+          <Card style={styles.card}>
+            <Card.Content style={styles.form}>
+              <Text variant="titleMedium">Aucun compte pour l’instant</Text>
+              <Text style={styles.muted}>Une opération doit être rattachée à un compte. Ajoute d’abord ton compte d’espèces, bancaire ou mobile money.</Text>
+              <Button mode="contained" icon="bank-plus" onPress={() => navigation.navigate(EnumRouteNames.FINANCE_ACCOUNTS)}>Ajouter un compte</Button>
+            </Card.Content>
+          </Card>
+        ) : null}
+        <Button mode="contained" icon="plus" onPress={() => setFormOpen(true)}>Nouvelle opération</Button>
+        <FinanceFormModal
+          error={error}
+          visible={formOpen}
+          title="Nouvelle opération"
+          onDismiss={() => setFormOpen(false)}
+          dismissable={!busy}
+          footer={<>
+            <Button disabled={busy} onPress={() => setFormOpen(false)}>Annuler</Button>
+            <Button mode="contained" loading={busy} disabled={busy || visibleAccounts.length === 0 || (mode === 'effective' && selectedReserveNeedsReview && (type === 'expense' || type === 'transfer'))} onPress={save}>
+              Enregistrer
+            </Button>
+          </>}>
+          <View style={styles.form}>
             <SegmentedButtons
               value={type}
               onValueChange={value => {
@@ -380,15 +428,15 @@ export default function FinanceOperationsScreen({navigation}: Props) {
             {selectedAccount ? (
               <Text variant="bodySmall" style={styles.muted}>
                 Solde : {selectedBalance?.status === 'known' ? formatMoneyMGA(selectedBalance.amountMGA) : 'à renseigner'}
-                {' · '}Réservé : {formatMoneyMGA(selectedAllocatedMGA)}
-                {' · '}Libre : {formatMoneyMGA(selectedFreeMGA)}
+                {' · '}Mis de côté : {formatMoneyMGA(selectedAllocatedMGA)}
+                {' · '}Disponible hors objectifs : {formatMoneyMGA(selectedFreeMGA)}
               </Text>
             ) : null}
             {mode === 'effective' && reserveNeeded > 0 && (type === 'expense' || type === 'transfer') ? (
               <Card style={styles.reserveCard}>
                 <Card.Content style={styles.form}>
                   <Text variant="titleSmall">
-                    {type === 'expense' ? 'Libération de réserve requise' : 'Réaffectation de réserve requise'}
+                    {type === 'expense' ? 'Fonds à prendre dans tes objectifs' : 'Fonds à réaffecter depuis tes objectifs'}
                   </Text>
                   <Text style={styles.muted}>
                     {formatMoneyMGA(reserveNeeded)} doit venir des objectifs. Saisis la part de chaque objectif ; le total doit correspondre exactement.
@@ -396,7 +444,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
                   {selectedReserveGoals.map(goal => (
                     <TextInput
                       key={goal.id}
-                      label={`${goal.name} · affecté ${formatMoneyMGA(savingsBalances.byGoalAccount[JSON.stringify([goal.id, accountId])] ?? 0)}`}
+                      label={`${goal.name} · mis de côté ${formatMoneyMGA(savingsBalances.byGoalAccount[JSON.stringify([goal.id, accountId])] ?? 0)}`}
                       value={reserveInputs[goal.id] ?? ''}
                       onChangeText={value => setReserveInputs(current => ({...current, [goal.id]: value}))}
                       keyboardType="number-pad"
@@ -414,14 +462,11 @@ export default function FinanceOperationsScreen({navigation}: Props) {
                 ? 'Cette opération est enregistrée comme prévue et ne modifie aucun solde.'
                 : 'La date de l’opération peut être modifiée avant l’enregistrement.'}
             </Text>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            <Button mode="contained" loading={busy} disabled={busy || visibleAccounts.length === 0 || (mode === 'effective' && selectedReserveNeedsReview && (type === 'expense' || type === 'transfer'))} onPress={save}>
-              Enregistrer
-            </Button>
-          </Card.Content>
-        </Card>
+          </View>
+        </FinanceFormModal>
 
-        <Text variant="titleLarge" style={styles.sectionTitle}>Planifiées</Text>
+        {error && !formOpen && !pendingPayment && !editing ? <Text style={styles.error}>{error}</Text> : null}
+        <Text variant="titleLarge" style={styles.sectionTitle}>Opérations prévues</Text>
         {planned.filter(item => item.status === 'planned').length ? planned.filter(item => item.status === 'planned').map(item => (
           <Card key={item.id} style={styles.card}>
             <Card.Content>
@@ -441,7 +486,7 @@ export default function FinanceOperationsScreen({navigation}: Props) {
           </Card>
         )) : <Text style={styles.muted}>Aucune opération planifiée.</Text>}
 
-        <Text variant="titleLarge" style={styles.sectionTitle}>Historique effectif</Text>
+        <Text variant="titleLarge" style={styles.sectionTitle}>Opérations effectuées</Text>
         <TextInput label="Rechercher une opération" value={search} onChangeText={setSearch} mode="outlined" />
         {filteredTransactions.length ? filteredTransactions.map(transaction => (
           <Card key={transaction.id} style={styles.card}>
@@ -464,56 +509,55 @@ export default function FinanceOperationsScreen({navigation}: Props) {
         )) : <Text style={styles.muted}>{search ? 'Aucune opération trouvée.' : 'Aucune opération enregistrée.'}</Text>}
         <Divider />
       </ScrollView>
-      <Portal>
-        <Dialog visible={!!pendingPayment} onDismiss={() => setPendingPayment(null)}>
-          <Dialog.Title>Confirmer le paiement</Dialog.Title>
-          <Dialog.ScrollArea>
-            <ScrollView contentContainerStyle={styles.form}>
-              <Text>{pendingPayment?.description || 'Opération planifiée'} · {formatMoneyMGA(pendingPayment?.amountMGA ?? null)}</Text>
-              {plannedReserveNeeded > 0 ? (
-                <>
-                  <Text style={styles.muted}>Libère exactement {formatMoneyMGA(plannedReserveNeeded)} depuis les objectifs utilisés. La libération et le paiement seront enregistrés ensemble.</Text>
-                  {paymentReserveGoals.map(goal => (
-                    <TextInput
-                      key={goal.id}
-                      label={`${goal.name} · affecté ${formatMoneyMGA(savingsBalances.byGoalAccount[JSON.stringify([goal.id, pendingPayment?.accountId])] ?? 0)}`}
-                      value={paymentReserveInputs[goal.id] ?? ''}
-                      onChangeText={value => setPaymentReserveInputs(current => ({...current, [goal.id]: value}))}
-                      keyboardType="number-pad"
-                      mode="outlined"
-                    />
-                  ))}
-                </>
-              ) : null}
-              {plannedReserveNeedsReview ? (
-                <Text style={styles.error}>Le solde est inconnu ou les réserves dépassent les fonds connus. Rapproche/régularise ce compte avant le paiement.</Text>
-              ) : null}
-            </ScrollView>
-          </Dialog.ScrollArea>
-          <Dialog.Actions>
-            <Button onPress={() => setPendingPayment(null)} disabled={busy}>Annuler</Button>
-            <Button loading={busy} disabled={busy || !!plannedReserveNeedsReview} onPress={confirmPlannedPayment}>Confirmer payée</Button>
-          </Dialog.Actions>
-        </Dialog>
-        <Dialog visible={!!editing} onDismiss={() => setEditing(null)}>
-          <Dialog.Title>Corriger l’opération</Dialog.Title>
-          <Dialog.ScrollArea>
-            <ScrollView contentContainerStyle={styles.form}>
-              <TextInput label="Montant (Ar)" value={editAmount} onChangeText={setEditAmount} keyboardType="number-pad" mode="outlined" />
-              {editing?.type === 'expense' ? <FinanceCategorySelector value={editCategory} onChange={id => setEditCategory(id ?? '')}
-                categories={categories} ranked={ranked} onCreate={createCategory} /> : null}
-              <TextInput label="Description" value={editDescription} onChangeText={setEditDescription} mode="outlined" />
-              <Button mode="outlined" onPress={() => setEditDatePickerVisible(true)}>{formatFinanceDate(editDate.toISOString())}</Button>
-              <TextInput label="Motif de correction (obligatoire)" value={editReason} onChangeText={setEditReason} mode="outlined" multiline />
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-            </ScrollView>
-          </Dialog.ScrollArea>
-          <Dialog.Actions>
-            <Button onPress={() => setEditing(null)}>Annuler</Button>
-            <Button loading={busy} disabled={busy} onPress={saveCorrection}>Enregistrer</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <FinanceFormModal
+        error={error}
+        visible={!!pendingPayment}
+        title="Confirmer le paiement"
+        onDismiss={() => setPendingPayment(null)}
+        footer={<>
+          <Button onPress={() => setPendingPayment(null)} disabled={busy}>Annuler</Button>
+          <Button loading={busy} disabled={busy || !!plannedReserveNeedsReview} onPress={confirmPlannedPayment}>Confirmer payée</Button>
+        </>}>
+        <View style={styles.form}>
+          <Text>{pendingPayment?.description || 'Opération planifiée'} · {formatMoneyMGA(pendingPayment?.amountMGA ?? null)}</Text>
+          {plannedReserveNeeded > 0 ? (
+            <>
+              <Text style={styles.muted}>Libère exactement {formatMoneyMGA(plannedReserveNeeded)} depuis les objectifs utilisés. La libération et le paiement seront enregistrés ensemble.</Text>
+              {paymentReserveGoals.map(goal => (
+                <TextInput
+                  key={goal.id}
+                  label={`${goal.name} · mis de côté ${formatMoneyMGA(savingsBalances.byGoalAccount[JSON.stringify([goal.id, pendingPayment?.accountId])] ?? 0)}`}
+                  value={paymentReserveInputs[goal.id] ?? ''}
+                  onChangeText={value => setPaymentReserveInputs(current => ({...current, [goal.id]: value}))}
+                  keyboardType="number-pad"
+                  mode="outlined"
+                />
+              ))}
+            </>
+          ) : null}
+          {plannedReserveNeedsReview ? (
+            <Text style={styles.error}>Le solde est inconnu ou les réserves dépassent les fonds connus. Rapproche/régularise ce compte avant le paiement.</Text>
+          ) : null}
+        </View>
+      </FinanceFormModal>
+      <FinanceFormModal
+        error={error}
+        visible={!!editing}
+        title="Corriger l’opération"
+        onDismiss={() => setEditing(null)}
+        footer={<>
+          <Button onPress={() => setEditing(null)}>Annuler</Button>
+          <Button loading={busy} disabled={busy} onPress={saveCorrection}>Enregistrer</Button>
+        </>}>
+        <View style={styles.form}>
+          <TextInput label="Montant (Ar)" value={editAmount} onChangeText={setEditAmount} keyboardType="number-pad" mode="outlined" />
+          {editing?.type === 'expense' ? <FinanceCategorySelector value={editCategory} onChange={id => setEditCategory(id ?? '')}
+            categories={categories} ranked={ranked} onCreate={createCategory} /> : null}
+          <TextInput label="Description" value={editDescription} onChangeText={setEditDescription} mode="outlined" />
+          <Button mode="outlined" onPress={() => setEditDatePickerVisible(true)}>{formatFinanceDate(editDate.toISOString())}</Button>
+          <TextInput label="Motif de correction (obligatoire)" value={editReason} onChangeText={setEditReason} mode="outlined" multiline />
+        </View>
+      </FinanceFormModal>
       {datePickerVisible ? (
         <DateTimePicker
           value={operationDate}

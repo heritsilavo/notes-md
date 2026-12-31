@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {Platform, ScrollView, StyleSheet} from 'react-native';
+import FinanceScreenIntro from '../../components/FinanceScreenIntro/FinanceScreenIntro';
 import {NavigationProp, ParamListBase, useIsFocused} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Button, Card, RadioButton, Text, TextInput} from 'react-native-paper';
@@ -109,12 +110,13 @@ export default function FinanceSettingsScreen({navigation}: Props) {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineSmall" style={styles.title}>Paramètres Finance</Text>
+        <FinanceScreenIntro text="Renseigne ici ton jour de paie et ton salaire prévu pour suivre ton cycle, et exporte une sauvegarde de tes données Finance." />
         <Card style={styles.card}>
           <Card.Content style={styles.form}>
             <Text variant="titleMedium">Cycle de paie</Text>
             <TextInput label="Jour habituel de paie (1–31)" value={payDay} onChangeText={setPayDay} keyboardType="number-pad" mode="outlined" />
             <TextInput label="Salaire mensuel attendu (Ar, facultatif)" value={salary} onChangeText={setSalary} keyboardType="number-pad" mode="outlined" />
-            <TextInput label="Dépenses essentielles mensuelles (Ar, facultatif)" value={essentialMonthly} onChangeText={setEssentialMonthly} keyboardType="number-pad" mode="outlined" />
+            <TextInput label="Dépenses essentielles / mois (Ar)" value={essentialMonthly} onChangeText={setEssentialMonthly} keyboardType="number-pad" mode="outlined" />
             <Text variant="bodySmall" style={styles.muted}>
               Le salaire attendu est une prévision. Il ne crédite aucun compte avant confirmation d’un encaissement.
             </Text>
@@ -142,9 +144,9 @@ export default function FinanceSettingsScreen({navigation}: Props) {
               )}
             </Text>
             <Text variant="bodySmall" style={styles.muted}>
-              Prochaine paie attendue le {formatLocalDate(cycle.endExclusive, settings.timeZone)} : {formatMoneyMGA(settings.expectedSalaryMGA)}
+              Prochaine paie attendue le {formatLocalDate(cycle.endExclusive, settings.timeZone)} : {settings.expectedSalaryMGA === null ? 'salaire non renseigné' : formatMoneyMGA(settings.expectedSalaryMGA)}
             </Text>
-            <Text variant="bodySmall" style={styles.muted}>Fuseau : {settings.timeZone}. Le suivi des dépenses reste affiché par semaine civile.</Text>
+            <Text variant="bodySmall" style={styles.muted}>Tes enveloppes, ton accueil et tes analyses suivent ce cycle. Si tu changes le jour de paie, ses dates se recalculent et tes enveloppes sont conservées.</Text>
           </Card.Content>
         </Card>
         {Platform.OS === 'android' ? (
